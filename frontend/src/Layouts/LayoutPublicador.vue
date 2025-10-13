@@ -126,24 +126,29 @@ const procesos = ref([
 ]);
 
 const menuItems = [
-  { key: "dashboard", icon: AppstoreFilled, label: "Dashboard", route: "/publicador/dashboard" },
+  { key: "dashboard", icon: AppstoreFilled, label: "Dashboard", route: "/publicador" },
   {
-    key: "paginas",
+    key: "servicios",
     icon: SettingFilled,
-    label: "Vistas",
+    label: "Servicios",
     children: [
-      { key: "pagina1", icon: SettingFilled, label: "Pagina 1", route: "/publicador/pagina1" }
+      { key: "registro", icon: SettingFilled, label: "Registro de Servicios", route: "/publicador/servicios/registro" },
+      { key: "documentacion", icon: FileTextOutlined, label: "Documentación", route: "/publicador/servicios/documentacion" },
+      { key: "configuracion", icon: SettingFilled, label: "Configuración", route: "/publicador/servicios/configuracion" }
     ],
   },
-  // {
-  //   key: "reportes",
-  //   icon: FileTextOutlined,
-  //   label: "Reportes",
-  //   children: [
-  //     { key: "resumen", icon: FileTextOutlined, label: "Resumen", route: "/resumen" },
-  //     { key: "ratio", icon: FileTextOutlined, label: "Ratio", route: "/ratio" },
-  //   ],
-  // },
+  {
+    key: "solicitudes",
+    icon: FileTextOutlined,
+    label: "Solicitudes",
+    route: "/publicador/solicitudes"
+  },
+  {
+    key: "auditoria",
+    icon: FileTextOutlined,
+    label: "Auditoría",
+    route: "/publicador/auditoria"
+  },
 ];
 
 watch(

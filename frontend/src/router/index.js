@@ -3,12 +3,18 @@ import publicadorRoutes from "./publicador";
 import consumidorRoutes from "./consumidor";
 import adminRoutes from "./administrador";
 
-
-
 const routes = [
+    {
+        path: "/",
+        redirect: "/consumidor"
+    },
     ...publicadorRoutes,
     ...consumidorRoutes,
-    ...adminRoutes
+    ...adminRoutes,
+    {
+        path: "/:pathMatch(.*)*",
+        redirect: "/consumidor"
+    }
 ];
 
 const router = createRouter({

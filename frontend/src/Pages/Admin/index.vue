@@ -4,6 +4,6 @@ import Layout from '../../Layouts/LayoutAdmin.vue'
 
 <template>
     <Layout>
-            inicio
+            iniciodasdas
     </Layout>
 </template>

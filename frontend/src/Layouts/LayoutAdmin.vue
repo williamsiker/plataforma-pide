@@ -131,6 +131,7 @@ const procesos = ref([
 
 const menuItems = [
   { key: "dashboard", icon: AppstoreFilled, label: "Dashboard", route: "/admin" },
+  { key: "servicios", icon: FileTextOutlined, label: "Servicios", route: "/admin/servicios" },
   {
     key: "configuracion",
     icon: SettingFilled,

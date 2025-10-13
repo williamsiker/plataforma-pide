@@ -1,389 +1,489 @@
 <template>
-  <a-layout class="dashboard">
-    <!-- Sidebar -->
-    <a-layout-sider
-      v-model:collapsed="collapsed"
-      collapsible
-      breakpoint="md"
-      theme="light"
-      :width="240"
-      :collapsed-width="60"
-      :trigger="null"
-      class="sider "
-    >
-      <!-- Logo -->
-      <div class="sider-logo">
-        <img
-          src="https://inscripciones.admision.unap.edu.pe/build/assets/logotiny-e0fccd92.png"
-          alt="Logo"
-        />
-        <span v-if="!collapsed" class="sider-title">Plataforma de servicios</span>
-      </div>
-
-      <!-- Usuario -->
-
-      <div v-if="!collapsed" class="sider-user-pro">
-        <div class="profile">
-        <a-avatar src="https://i.pravatar.cc/100" :size="80" />
-            <div class="username">Ariel - Consumidor</div>
-        </div>
-
-        <a-select
-            v-model:value="proceso"
-            show-search
-            placeholder="Selecciona un proceso"
-            style="width: 100%"
-            size="middle"
-            option-filter-prop="label"
-            :options="procesos"
-            @change="cambiarProceso"
-        />
-        </div>
-
-      <!-- Menú -->
-      <a-menu
-        v-model:selectedKeys="selectedKeys"
-        v-model:openKeys="openKeys"
-        mode="inline"
-        class="sider-menu"
-        style="padding: 0px 5px;"
-      >
-        <template v-for="item in menuItems" :key="item.key">
-          <a-menu-item v-if="!item.children" :key="item.key">
-            <router-link :to="item.route" class="menu-link">
-              <component :is="item.icon" class="menu-icon" />
-              <span>{{ item.label }}</span>
-            </router-link>
-          </a-menu-item>
-
-          <a-sub-menu v-else :key="item.key">
+  <a-layout style="min-height: 100vh">
+    <!-- Header -->
+    <a-layout-header class="header">
+      <div class="header-content">
+        <div class="logo">
+          <a-avatar :size="32" style="background-color: #1890ff">
             <template #icon>
-              <component :is="item.icon" class="menu-icon" />
+              <AppstoreOutlined />
             </template>
-            <template #title> <div style="margin-left: 10px;">{{ item.label }}</div> </template>
-            <a-menu-item v-for="child in item.children" :key="child.key">
-              <router-link :to="child.route" class="menu-link">
-                <component :is="child.icon" class="menu-icon" />
-                <span>{{ child.label }}</span>
-              </router-link>
-            </a-menu-item>
-          </a-sub-menu>
-        </template>
-      </a-menu>
-    </a-layout-sider>
-
-    <!-- Main Layout -->
-    <a-layout>
-      <!-- Header -->
-      <a-layout-header class="header">
-        <menu-fold-outlined
-          class="trigger"
-          @click="collapsed = !collapsed"
-        />
-        <span class="header-title">{{ props.pagina }}</span>
-        <div class="header-right">
-          <a-avatar src="https://i.pravatar.cc/50" />
+          </a-avatar>
+          <span class="logo-text">Universidad - Servicios</span>
         </div>
-      </a-layout-header>
+        
+        <div class="header-actions">
+          <a-space :size="24">
+            <a-badge :count="notificationsCount" :offset="[10, 0]">
+              <a-button 
+                type="text" 
+                :icon="h(BellOutlined)" 
+                @click="showNotifications = true"
+              />
+            </a-badge>
+            
+            <a-dropdown>
+              <a-space class="user-profile">
+                <a-avatar :src="user.avatar" :size="32">
+                  {{ user.name?.charAt(0) }}
+                </a-avatar>
+                <span class="user-name">{{ user.name }}</span>
+                <DownOutlined />
+              </a-space>
+              
+              <template #overlay>
+                <a-menu>
+                  <a-menu-item key="profile">
+                    <UserOutlined />
+                    Mi Perfil
+                  </a-menu-item>
+                  <a-menu-item key="settings">
+                    <SettingOutlined />
+                    Configuración
+                  </a-menu-item>
+                  <a-menu-divider />
+                  <a-menu-item key="logout" @click="handleLogout">
+                    <LogoutOutlined />
+                    Cerrar Sesión
+                  </a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
+          </a-space>
+        </div>
+      </div>
+    </a-layout-header>
 
-      <!-- Content -->
-      <a-layout-content class="content">
-        <a-card class="content-card">
-          <slot/>
-        </a-card>
-      </a-layout-content>
+    <a-layout>
+      <!-- Sidebar -->
+      <a-layout-sider 
+        v-model:collapsed="collapsed" 
+        :trigger="null" 
+        collapsible
+        width="280"
+        theme="light"
+        class="sidebar"
+      >
+        <div class="sidebar-content">
+          <!-- Menu -->
+          <a-menu
+            v-model:selectedKeys="selectedKeys"
+            mode="inline"
+            :inline-collapsed="collapsed"
+            @select="handleMenuSelect"
+          >
+            <a-menu-item key="catalogo">
+              <template #icon>
+                <AppstoreOutlined />
+              </template>
+              <span>Catálogo de Servicios</span>
+            </a-menu-item>
+            
+            <a-menu-item key="solicitudes">
+              <template #icon>
+                <a-badge :count="pendingRequestsCount" size="small" :offset="[8, -8]">
+                  <UnorderedListOutlined />
+                </a-badge>
+              </template>
+              <span>Mis Solicitudes</span>
+            </a-menu-item>
+            
+            <a-menu-divider />
+            
+            <a-menu-item key="favoritos">
+              <template #icon>
+                <HeartOutlined />
+              </template>
+              <span>Favoritos</span>
+            </a-menu-item>
+            
+            <a-menu-item key="historial">
+              <template #icon>
+                <HistoryOutlined />
+              </template>
+              <span>Historial</span>
+            </a-menu-item>
+            
+            <a-menu-divider />
+            
+            <a-menu-item key="ayuda">
+              <template #icon>
+                <QuestionCircleOutlined />
+              </template>
+              <span>Ayuda y Soporte</span>
+            </a-menu-item>
+          </a-menu>
+          
+          <!-- Quick Actions -->
+          <div class="quick-actions" v-if="!collapsed">
+            <a-typography-title :level="5">Acciones Rápidas</a-typography-title>
+            <a-space direction="vertical" style="width: 100%">
+              <a-button 
+                type="primary" 
+                block 
+                @click="$router.push('/consumidor/dashboard')"
+              >
+                <PlusOutlined />
+                Nueva Solicitud
+              </a-button>
+              <a-button 
+                block 
+                @click="$router.push('/consumidor/pagina1')"
+              >
+                <EyeOutlined />
+                Ver Mis Solicitudes
+              </a-button>
+            </a-space>
+          </div>
+          
+          <!-- Stats Summary -->
+          <div class="stats-summary" v-if="!collapsed">
+            <a-typography-title :level="5">Resumen</a-typography-title>
+            <a-row :gutter="8">
+              <a-col :span="12">
+                <a-statistic 
+                  title="Activas" 
+                  :value="stats.active" 
+                  :value-style="{ fontSize: '16px', color: '#1890ff' }"
+                />
+              </a-col>
+              <a-col :span="12">
+                <a-statistic 
+                  title="Completadas" 
+                  :value="stats.completed" 
+                  :value-style="{ fontSize: '16px', color: '#52c41a' }"
+                />
+              </a-col>
+            </a-row>
+          </div>
+        </div>
+        
+        <!-- Collapse Button -->
+        <div class="collapse-trigger">
+          <a-button 
+            type="text" 
+            :icon="collapsed ? h(MenuUnfoldOutlined) : h(MenuFoldOutlined)" 
+            @click="collapsed = !collapsed"
+          />
+        </div>
+      </a-layout-sider>
+
+      <!-- Main Content -->
+      <a-layout class="main-layout">
+        <a-layout-content class="main-content">
+          <router-view />
+        </a-layout-content>
+        
+        <!-- Footer -->
+        <a-layout-footer class="footer">
+          <div class="footer-content">
+            <span>&copy; 2024 Universidad - Plataforma de Servicios</span>
+            <a-space>
+              <a href="#">Términos de Uso</a>
+              <a href="#">Privacidad</a>
+              <a href="#">Contacto</a>
+            </a-space>
+          </div>
+        </a-layout-footer>
+      </a-layout>
     </a-layout>
+    
+    <!-- Notifications Drawer -->
+    <a-drawer
+      v-model:open="showNotifications"
+      title="Notificaciones"
+      placement="right"
+      width="400"
+    >
+      <a-list
+        :data-source="notifications"
+        :locale="{ emptyText: 'No hay notificaciones' }"
+      >
+        <template #renderItem="{ item }">
+          <a-list-item
+            :actions="[
+              { icon: h(CheckOutlined), text: 'Marcar como leída', click: () => markAsRead(item) }
+            ]"
+          >
+            <a-list-item-meta>
+              <template #avatar>
+                <a-avatar :style="{ backgroundColor: getNotificationColor(item.type) }">
+                  <template #icon>
+                    <component :is="getNotificationIcon(item.type)" />
+                  </template>
+                </a-avatar>
+              </template>
+              <template #title>
+                {{ item.title }}
+              </template>
+              <template #description>
+                {{ item.message }}
+              </template>
+            </a-list-item-meta>
+          </a-list-item>
+        </template>
+      </a-list>
+    </a-drawer>
   </a-layout>
 </template>
 
 <script setup>
-import { ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { ref, h, computed, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import {
-  AppstoreFilled,
-  SettingFilled,
+  AppstoreOutlined,
+  BellOutlined,
+  DownOutlined,
+  UserOutlined,
+  SettingOutlined,
+  LogoutOutlined,
+  UnorderedListOutlined,
+  HeartOutlined,
+  HistoryOutlined,
+  QuestionCircleOutlined,
+  PlusOutlined,
+  EyeOutlined,
+  MenuUnfoldOutlined,
   MenuFoldOutlined,
-  FileTextOutlined,
-} from "@ant-design/icons-vue";
+  CheckOutlined,
+  InfoCircleOutlined,
+  WarningOutlined,
+  CheckCircleOutlined
+} from '@ant-design/icons-vue'
 
-const collapsed = ref(false);
-const selectedKeys = ref([]);
-const openKeys = ref([]);
-const proceso = ref(1);
+const router = useRouter()
+const route = useRoute()
 
-const route = useRoute();
+const collapsed = ref(false)
+const selectedKeys = ref([])
+const showNotifications = ref(false)
 
-const props = defineProps({
-  pagina: {
-    type: String,
-    required: true
-  }
+// User data
+const user = ref({
+  name: 'Juan Pérez',
+  avatar: null
 })
 
-const procesos = ref([
-  { value: 1, label: "Periodo 2025-II" },
-  { value: 2, label: "Periodo 2025-I" },
-]);
+// Stats
+const stats = ref({
+  active: 3,
+  completed: 12
+})
 
-const menuItems = [
-  { key: "dashboard", icon: AppstoreFilled, label: "Dashboard", route: "/consumidor/dashboard" },
+// Notifications
+const notifications = ref([
   {
-    key: "paginas",
-    icon: SettingFilled,
-    label: "Vistas",
-    children: [
-      { key: "pagina1", icon: SettingFilled, label: "Pagina 1", route: "/consumidor/pagina1" }
-    ],
+    id: 1,
+    type: 'info',
+    title: 'Solicitud Aprobada',
+    message: 'Tu solicitud de certificado académico ha sido aprobada',
+    timestamp: new Date(),
+    read: false
   },
-  // {
-  //   key: "reportes",
-  //   icon: FileTextOutlined,
-  //   label: "Reportes",
-  //   children: [
-  //     { key: "resumen", icon: FileTextOutlined, label: "Resumen", route: "/resumen" },
-  //     { key: "ratio", icon: FileTextOutlined, label: "Ratio", route: "/ratio" },
-  //   ],
-  // },
-];
-
-watch(
-  () => route?.fullPath,
-  (newPath) => {
-    if (!newPath) return;
-
-    const activeItem = menuItems
-      .flatMap((item) => (item.children ? item.children : [item]))
-      .find((item) => item.route === newPath);
-
-    selectedKeys.value = activeItem ? [activeItem.key] : [];
-
-    const parent = menuItems.find((item) =>
-      item.children?.some((c) => c.route === newPath)
-    );
-    openKeys.value = parent ? [parent.key] : [];
+  {
+    id: 2,
+    type: 'warning',
+    title: 'Documentos Requeridos',
+    message: 'Se requieren documentos adicionales para tu solicitud',
+    timestamp: new Date(Date.now() - 24*60*60*1000),
+    read: false
   },
-  { immediate: true }
-);
+  {
+    id: 3,
+    type: 'success',
+    title: 'Proceso Completado',
+    message: 'Tu constancia de estudios está lista para recoger',
+    timestamp: new Date(Date.now() - 2*24*60*60*1000),
+    read: true
+  }
+])
 
-const cambiarProceso = () => {
-  console.log("Cambiar proceso a:", proceso.value);
-};
+const notificationsCount = computed(() => 
+  notifications.value.filter(n => !n.read).length
+)
+
+const pendingRequestsCount = ref(2)
+
+// Methods
+const handleMenuSelect = ({ key }) => {
+  selectedKeys.value = [key]
+  
+  switch (key) {
+    case 'catalogo':
+      router.push('/consumidor/dashboard')
+      break
+    case 'solicitudes':
+      router.push('/consumidor/pagina1')
+      break
+    case 'favoritos':
+      // TODO: Navigate to favorites
+      break
+    case 'historial':
+      // TODO: Navigate to history
+      break
+    case 'ayuda':
+      // TODO: Navigate to help
+      break
+  }
+}
+
+const handleLogout = () => {
+  // TODO: Implement logout
+  console.log('Logout')
+}
+
+const markAsRead = (notification) => {
+  notification.read = true
+}
+
+const getNotificationColor = (type) => {
+  const colors = {
+    info: '#1890ff',
+    warning: '#faad14',
+    success: '#52c41a',
+    error: '#ff4d4f'
+  }
+  return colors[type] || '#1890ff'
+}
+
+const getNotificationIcon = (type) => {
+  const icons = {
+    info: InfoCircleOutlined,
+    warning: WarningOutlined,
+    success: CheckCircleOutlined,
+    error: WarningOutlined
+  }
+  return icons[type] || InfoCircleOutlined
+}
+
+// Initialize selected menu item based on current route
+onMounted(() => {
+  const path = route.path
+  if (path.includes('dashboard')) {
+    selectedKeys.value = ['catalogo']
+  } else if (path.includes('pagina1')) {
+    selectedKeys.value = ['solicitudes']
+  }
+})
 </script>
 
 <style scoped>
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap");
-
-.dashboard {
-  min-height: 100vh;
-  background: #f9fafb;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 14px;
-  color: #374151;
-}
-
-.sider {
-  background: rgba(255, 255, 255, 0.7) !important;
-  background: #fafafa !important;
-  backdrop-filter: blur(16px);
-  border-right: 1px solid #e5e7eb;
-  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.05);
-}
-
-.sider-logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 18px 16px;
-  height: 64px;
-  border-bottom: 1px solid #f3f4f6;
-}
-
-.sider-logo img {
-  height: 28px;
-}
-
-.sider-title {
-  font-weight: 600;
-  font-size: 14px;
-  color: #111827;
-}
-
-.sider-user {
-  padding: 16px;
-  text-align: center;
-  border-bottom: 1px solid #f3f4f6;
-}
-
-.username {
-  margin: 10px 0 8px;
-  font-weight: 500;
-  font-size: 13px;
-  color: #a7a8aa;
-}
-
-.sider-menu {
-  background: transparent !important;
-  border: none;
-  padding: 8px 0;
-}
-
-.menu-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  width: 100%;
-  color: #4b5563 !important;
-  transition: all 0.2s ease;
-}
-
-.menu-icon {
-  font-size: 14px;
-  color: #9ca3af;
-  transition: color 0.2s ease;
-}
-
-
-.sider-menu :deep(.ant-menu-item-selected) {
-  background: #e0f2fe !important; 
-background: #e6e8eb !important; 
-  border-radius: 6px;
-}
-
-.sider-menu :deep(.ant-menu-item-selected .menu-link),
-.sider-menu :deep(.ant-menu-item-selected .menu-icon) {
-  /* color: #007aff !important; */
-  color:black !important;
-  font-weight: 500;
-}
-
-/* Submenú activo (plomo suave) */
-.sider-menu :deep(.ant-menu-submenu-selected > .ant-menu-submenu-title) {
-  /* background: #f0f0f0 !important; */
-  border-radius: 6px;
-  color: #007aff !important;
-  color: #414141 !important;
-  /* font-weight: 500; */
-}
-
-/* Hover en submenú */
-.sider-menu :deep(.ant-menu-submenu-title:hover) {
-  background: #e5e7eb !important;
-  border-radius: 6px;
-  color: #111827 !important;
-}
-
-/* Hover en ítem */
-.menu-link:hover {
-  color: #111827 !important;
-}
-
-.menu-link:hover .menu-icon {
-  color: #374151;
-}
-
 /* Header */
 .header {
-  background: #ffffffe6;
-  backdrop-filter: blur(12px);
-  padding: 0 20px;
+  background: #fff;
+  border-bottom: 1px solid #f0f0f0;
+  padding: 0 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.header-content {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid #e5e7eb;
-  height: 60px;
+  height: 100%;
 }
 
-.trigger {
-  font-size: 16px;
-  cursor: pointer;
-  color: #6b7280;
-  padding: 6px;
-  border-radius: 6px;
-  transition: all 0.2s ease;
-}
-
-.trigger:hover {
-  background-color: #f3f4f6;
-  color: #007aff;
-}
-
-.header-title {
-  margin-left: 12px;
-  font-weight: 600;
-  font-size: 15px;
-  color: #111827;
-}
-
-.header-right {
-  margin-left: auto;
+.logo {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-/* Content */
-.content {
-  margin: 8px;
+.logo-text {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1890ff;
 }
 
-.content-card {
-  border-radius: 3px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  min-height: calc(100vh - 80px);
+.header-actions {
+  display: flex;
+  align-items: center;
 }
 
-.content-card .ant-card-body {
-  padding: 20px;
+.user-profile {
+  cursor: pointer;
+  padding: 8px 12px;
+  border-radius: 6px;
+  transition: background-color 0.3s;
 }
 
-/* Responsivo */
-@media (max-width: 768px) {
-  .header {
-    padding: 0 16px;
-  }
-  .content {
-    margin: 16px;
-  }
-  .content-card .ant-card-body {
-    padding: 16px;
-  }
+.user-profile:hover {
+  background-color: #f0f0f0;
 }
 
+.user-name {
+  font-weight: 500;
+  color: #262626;
+}
 
-.sider-user-pro {
-  padding: 18px 16px;
-  border-bottom: 1px solid #f3f4f6;
+/* Sidebar */
+.sidebar {
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.06);
+}
+
+.sidebar-content {
+  height: calc(100vh - 64px);
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
 
-.profile {
-  text-align: center;
+.quick-actions, .stats-summary {
+  padding: 16px;
+  border-top: 1px solid #f0f0f0;
+  margin-top: auto;
 }
 
-.username {
-  margin-top: 8px;
-  font-weight: 600;
-  font-size: 14px;
-  color: #111827;
+.stats-summary {
+  border-top: 1px solid #f0f0f0;
 }
 
-/* Ajustar el select al estilo macOS */
-.sider-user-pro :deep(.ant-select-selector) {
-  border-radius: 10px !important;
-  border: 1px solid #e5e7eb !important;
-  background: rgba(255, 255, 255, 0.6) !important;
-  backdrop-filter: blur(8px);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-  transition: all 0.2s ease;
+.collapse-trigger {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
-.sider-user-pro :deep(.ant-select-selector:hover) {
-  border-color: #007aff !important;
+/* Main Layout */
+.main-layout {
+  background: #f0f2f5;
 }
 
+.main-content {
+  background: #f0f2f5;
+  min-height: calc(100vh - 64px - 70px);
+}
 
+.footer {
+  background: #fff;
+  border-top: 1px solid #f0f0f0;
+  padding: 12px 24px;
+}
+
+.footer-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #666;
+  font-size: 12px;
+}
+
+:deep(.ant-menu-item) {
+  margin: 4px 8px;
+  border-radius: 6px;
+}
+
+:deep(.ant-menu-item-selected) {
+  background-color: #e6f7ff !important;
+  border-color: #1890ff;
+}
+
+:deep(.ant-statistic-title) {
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+:deep(.ant-statistic-content) {
+  line-height: 1;
+}
 </style>

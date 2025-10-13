@@ -1,12 +1,16 @@
 import Dashboard from "../Pages/Consumidor/dashboard.vue";
-import Pagina1 from "../Pages/Consumidor/pagina1.vue";
+import ServiceCatalog from "../Pages/Consumidor/ServiceCatalog.vue";
+import MisSolicitudes from "../Pages/Consumidor/pagina1.vue";
+import LayoutConsumidor from "../Layouts/LayoutConsumidor.vue";
 
 const consumidorRoutes = [
   {
     path: "/consumidor",
+    component: LayoutConsumidor,
     children: [
        { path: "", name: "consumidor.dashboard", component: Dashboard },
-      { path: "pagina1", name: "consumidor.pagina1", component: Pagina1 },
+       { path: "catalogo", name: "consumidor.catalogo", component: ServiceCatalog },
+      { path: "solicitudes", name: "consumidor.solicitudes", component: MisSolicitudes },
     ],
   },
 ];
