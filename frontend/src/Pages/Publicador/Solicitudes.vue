@@ -9,7 +9,7 @@
               <div style="padding: 8px">
                 <a-input
                   ref="searchInput"
-                  :placeholder="`Search ${column.dataIndex}`"
+                  :placeholder="`Buscar ${column.dataIndex}`"
                   :value="selectedKeys[0]"
                   style="width: 188px; margin-bottom: 8px; display: block"
                   @change="e => setSelectedKeys(e.target.value ? [e.target.value] : [])"
@@ -22,11 +22,8 @@
                   @click="() => handleSearch(selectedKeys, confirm, column.dataIndex)"
                 >
                   <template #icon><SearchOutlined /></template>
-                  Search
+                  Buscar
                 </a-button>
-                <!-- <a-button size="small" style="width: 90px" @click="() => handleReset(clearFilters)">
-                  Reset
-                </a-button> -->
               </div>
             </template>
             <template #customFilterIcon="{ filtered }">
@@ -36,31 +33,30 @@
               <template v-if="column.key === 'action'">
                 <a-button-group>
                   <a-button type="primary" @click="showApproveModal(record.id)">Aprobar</a-button>
-                  <a-button type="danger" @click="showRejectModal(record.id)">Rechazar</a-button>
+                  <a-button danger @click="showRejectModal(record.id)">Rechazar</a-button>
                 </a-button-group>
               </template>
             </template>
           </a-table>
         </a-card>
       </a-col>
+
+      <!-- 📊 Gráfica Ant Design -->
       <a-col :span="8">
         <a-card title="Estado de Solicitudes">
-          <pie-chart :data="chartData" />
+          <a-pie :data="chartData" :angleField="'value'" :colorField="'type'" :radius="0.8"
+                 :label="{ type: 'outer', content: '{name} {percentage}' }" />
         </a-card>
       </a-col>
     </a-row>
-    <a-modal
-      v-model:visible="approveModalVisible"
-      title="Confirmar Aprobación"
-      @ok="handleApprove"
-    >
+
+    <!-- 🟢 Modal Aprobación -->
+    <a-modal v-model:visible="approveModalVisible" title="Confirmar Aprobación" @ok="handleApprove">
       <p>¿Está seguro de que desea aprobar esta solicitud?</p>
     </a-modal>
-    <a-modal
-      v-model:visible="rejectModalVisible"
-      title="Confirmar Rechazo"
-      @ok="handleReject"
-    >
+
+    <!-- 🔴 Modal Rechazo -->
+    <a-modal v-model:visible="rejectModalVisible" title="Confirmar Rechazo" @ok="handleReject">
       <p>¿Está seguro de que desea rechazar esta solicitud?</p>
     </a-modal>
   </div>
@@ -69,14 +65,14 @@
 <script>
 import { ref, onMounted } from "vue";
 import { solicitudesAPI } from "@/services/api";
-import { Modal } from "ant-design-vue";
 import { SearchOutlined } from "@ant-design/icons-vue";
+import { Pie } from "@ant-design/plots"; // 👈 Librería oficial de gráficos
 
 export default {
   name: "Solicitudes",
   components: {
-    "pie-chart": Pie,
     SearchOutlined,
+    "a-pie": Pie,
   },
   setup() {
     const solicitudes = ref([]);
@@ -90,62 +86,42 @@ export default {
     const searchedColumn = ref("");
 
     const columns = [
-      {
-        title: "ID",
-        dataIndex: "id",
-        key: "id",
-      },
+      { title: "ID", dataIndex: "id", key: "id" },
       {
         title: "Servicio",
         dataIndex: "service",
         key: "service",
         customFilterDropdown: true,
         onFilter: (value, record) =>
-          record.service.toString().toLowerCase().includes(value.toLowerCase()),
+          record.service.toLowerCase().includes(value.toLowerCase()),
         onFilterDropdownVisibleChange: (visible) => {
-          if (visible) {
-            setTimeout(() => {
-              searchInput.value.focus();
-            }, 100);
-          }
+          if (visible) setTimeout(() => searchInput.value?.focus(), 100);
         },
-        // customFilterIcon: filtered => <SearchOutlined style={{ color: filtered ? '#108ee9' : undefined }} />,
       },
-      {
-        title: "Usuario",
-        dataIndex: "user",
-        key: "user",
-      },
+      { title: "Usuario", dataIndex: "user", key: "user" },
       {
         title: "Estado",
         dataIndex: "status",
         key: "status",
         filters: [
-          { text: "Pending", value: "Pending" },
-          { text: "Approved", value: "Approved" },
-          { text: "Rejected", value: "Rejected" },
+          { text: "Pendiente", value: "Pending" },
+          { text: "Aprobado", value: "Approved" },
+          { text: "Rechazado", value: "Rejected" },
         ],
         onFilter: (value, record) => record.status.indexOf(value) === 0,
       },
-      {
-        title: "Fecha",
-        dataIndex: "date",
-        key: "date",
-      },
-      {
-        title: "Acción",
-        key: "action",
-      },
+      { title: "Fecha", dataIndex: "date", key: "date" },
+      { title: "Acción", key: "action" },
     ];
 
     const fetchSolicitudes = async () => {
       loading.value = true;
       try {
-        const response = await solicitudesAPI.getSolicitudes();
-        solicitudes.value = response.data;
-        updateChartData(response.data);
+        const { data } = await solicitudesAPI.getSolicitudes();
+        solicitudes.value = data;
+        updateChartData(data);
       } catch (error) {
-        console.error("Error fetching solicitudes:", error);
+        console.error("Error al obtener solicitudes:", error);
       } finally {
         loading.value = false;
       }
@@ -156,7 +132,6 @@ export default {
         acc[curr.status] = (acc[curr.status] || 0) + 1;
         return acc;
       }, {});
-
       chartData.value = Object.keys(statusCounts).map((key) => ({
         type: key,
         value: statusCounts[key],
@@ -178,7 +153,7 @@ export default {
         await solicitudesAPI.approveSolicitud(selectedSolicitudId.value);
         fetchSolicitudes();
       } catch (error) {
-        console.error("Error approving solicitud:", error);
+        console.error("Error aprobando solicitud:", error);
       } finally {
         approveModalVisible.value = false;
       }
@@ -189,7 +164,7 @@ export default {
         await solicitudesAPI.rejectSolicitud(selectedSolicitudId.value);
         fetchSolicitudes();
       } catch (error) {
-        console.error("Error rejecting solicitud:", error);
+        console.error("Error rechazando solicitud:", error);
       } finally {
         rejectModalVisible.value = false;
       }
@@ -206,9 +181,7 @@ export default {
       searchText.value = "";
     };
 
-    onMounted(() => {
-      fetchSolicitudes();
-    });
+    onMounted(fetchSolicitudes);
 
     return {
       solicitudes,
@@ -230,6 +203,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-</style>
