@@ -1,0 +1,74 @@
+[
+  {
+    "id": 1,
+    "name": "Analytics Insights API",
+    "description": "Provee indicadores clave de negocio, paneles y métricas históricas.",
+    "category": "Analytics",
+    "status": "active",
+    "base_price": 49.0,
+    "max_requests_per_day": 5000,
+    "max_requests_per_month": 150000,
+    "features": ["Dashboard", "Alertas", "Exportación CSV"],
+    "created_at": "2024-01-15T09:30:00Z"
+  },
+  {
+    "id": 2,
+    "name": "Notificaciones Ciudadanas",
+    "description": "Servicio de mensajería omnicanal para comunicados y campañas.",
+    "category": "Communication",
+    "status": "maintenance",
+    "base_price": 29.0,
+    "max_requests_per_day": 10000,
+    "max_requests_per_month": 300000,
+    "features": ["SMS", "Correo", "Plantillas"],
+    "created_at": "2024-02-10T10:00:00Z"
+  },
+  {
+    "id": 3,
+    "name": "Validación de Identidad",
+    "description": "Verificación de documentos oficiales y biometría en línea.",
+    "category": "Validation",
+    "status": "active",
+    "base_price": 85.5,
+    "max_requests_per_day": 2500,
+    "max_requests_per_month": 75000,
+    "features": ["OCR", "Match Biométrico", "Alertas de Riesgo"],
+    "created_at": "2024-03-05T12:45:00Z"
+  },
+  {
+    "id": 4,
+    "name": "Clima en Tiempo Real",
+    "description": "Condiciones climáticas minuto a minuto y pronóstico extendido.",
+    "category": "Weather",
+    "status": "active",
+    "base_price": 0.0,
+    "max_requests_per_day": 20000,
+    "max_requests_per_month": 600000,
+    "features": ["Alertas", "Mapas", "Histórico"],
+    "created_at": "2024-01-20T08:15:00Z"
+  },
+  {
+    "id": 5,
+    "name": "Pagos Seguros",
+    "description": "Procesamiento de pagos y conciliación automática para entidades públicas.",
+    "category": "Financial",
+    "status": "active",
+    "base_price": 0.05,
+    "max_requests_per_day": 15000,
+    "max_requests_per_month": 450000,
+    "features": ["Tokenización", "Conciliación", "Fraude"],
+    "created_at": "2024-02-22T16:30:00Z"
+  },
+  {
+    "id": 6,
+    "name": "Gestión de Medios",
+    "description": "Repositorio multimedia y streaming bajo demanda para campañas institucionales.",
+    "category": "Media",
+    "status": "inactive",
+    "base_price": 75.0,
+    "max_requests_per_day": 1200,
+    "max_requests_per_month": 36000,
+    "features": ["Transcodificación", "CDN", "Reportes"],
+    "created_at": "2023-12-18T11:00:00Z"
+  }
+]

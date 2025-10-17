@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\EnhancedService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
@@ -17,8 +18,14 @@ class ServiceRegistrationController extends Controller
     public function index(Request $request)
     {
         try {
-            // Mock publisher ID - replace with auth when implemented
-            $publisherId = 1;
+            $publisherId = $this->resolvePublisherId($request);
+
+            if (! $publisherId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for publisher actions',
+                ], 401);
+            }
 
             $query = EnhancedService::byPublisher($publisherId)
                 ->with(['approver', 'sourceRequest'])
@@ -59,11 +66,17 @@ class ServiceRegistrationController extends Controller
      * Display the specified approved service
      * PHASE 3: Publisher views service details
      */
-    public function show($id)
+    public function show(Request $request, $id)
     {
         try {
-            // Mock publisher ID - replace with auth when implemented
-            $publisherId = 1;
+            $publisherId = $this->resolvePublisherId($request);
+
+            if (! $publisherId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for publisher actions',
+                ], 401);
+            }
 
             $service = EnhancedService::byPublisher($publisherId)
                 ->with(['approver', 'sourceRequest', 'publishedBy'])
@@ -89,8 +102,14 @@ class ServiceRegistrationController extends Controller
     public function update(Request $request, $id)
     {
         try {
-            // Mock publisher ID - replace with auth when implemented
-            $publisherId = 1;
+            $publisherId = $this->resolvePublisherId($request);
+
+            if (! $publisherId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for publisher actions',
+                ], 401);
+            }
 
             $service = EnhancedService::byPublisher($publisherId)->findOrFail($id);
 
@@ -111,7 +130,7 @@ class ServiceRegistrationController extends Controller
                 ], 422);
             }
 
-            $operationalConfig = $this->prepareOperationalConfig($request->all());
+            $operationalConfig = $this->prepareOperationalConfig($request->all(), $publisherId);
 
             $service->update([
                 'operational_config' => $operationalConfig,
@@ -141,8 +160,14 @@ class ServiceRegistrationController extends Controller
     public function publish(Request $request, $id)
     {
         try {
-            // Mock publisher ID - replace with auth when implemented
-            $publisherId = 1;
+            $publisherId = $this->resolvePublisherId($request);
+
+            if (! $publisherId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for publisher actions',
+                ], 401);
+            }
 
             $service = EnhancedService::byPublisher($publisherId)->findOrFail($id);
 
@@ -167,7 +192,7 @@ class ServiceRegistrationController extends Controller
                 ], 422);
             }
 
-            DB::beginTransaction();
+                DB::beginTransaction();
 
             try {
                 $service->update([
@@ -208,8 +233,14 @@ class ServiceRegistrationController extends Controller
     public function unpublish(Request $request, $id)
     {
         try {
-            // Mock publisher ID - replace with auth when implemented
-            $publisherId = 1;
+            $publisherId = $this->resolvePublisherId($request);
+
+            if (! $publisherId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for publisher actions',
+                ], 401);
+            }
 
             $service = EnhancedService::byPublisher($publisherId)->findOrFail($id);
 
@@ -266,8 +297,14 @@ class ServiceRegistrationController extends Controller
     public function createVersion(Request $request, $id)
     {
         try {
-            // Mock publisher ID - replace with auth when implemented
-            $publisherId = 1;
+            $publisherId = $this->resolvePublisherId($request);
+
+            if (! $publisherId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for publisher actions',
+                ], 401);
+            }
 
             $service = EnhancedService::byPublisher($publisherId)->findOrFail($id);
 
@@ -343,7 +380,7 @@ class ServiceRegistrationController extends Controller
     /**
      * Prepare operational configuration data
      */
-    private function prepareOperationalConfig($data)
+    private function prepareOperationalConfig($data, int $publisherId)
     {
         return [
             'schedule_config' => $data['schedule_config'] ?? null,
@@ -352,7 +389,12 @@ class ServiceRegistrationController extends Controller
             'notification_settings' => $data['notification_settings'] ?? null,
             'monitoring_config' => $data['monitoring_config'] ?? null,
             'configured_at' => now()->toISOString(),
-            'configured_by' => 1, // Mock publisher ID
+            'configured_by' => $publisherId,
         ];
+    }
+
+    private function resolvePublisherId(Request $request): ?int
+    {
+        return $request->user()?->id ?? Auth::id();
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\ServiceRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 
 class ServiceRequestController extends Controller
@@ -15,8 +16,14 @@ class ServiceRequestController extends Controller
     public function index(Request $request)
     {
         try {
-            // Mock publisher ID - replace with auth when implemented
-            $publisherId = 1;
+            $publisherId = $this->resolvePublisherId($request);
+
+            if (! $publisherId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for publisher actions',
+                ], 401);
+            }
 
             $query = ServiceRequest::byPublisher($publisherId)
                 ->with(['reviewer'])
@@ -58,6 +65,15 @@ class ServiceRequestController extends Controller
     public function store(Request $request)
     {
         try {
+            $publisherId = $this->resolvePublisherId($request);
+
+            if (! $publisherId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for publisher actions',
+                ], 401);
+            }
+
             $validator = $this->validateServiceRequestData($request->all());
 
             if ($validator->fails()) {
@@ -76,7 +92,7 @@ class ServiceRequestController extends Controller
                 ], 422);
             }
 
-            $serviceRequestData = $this->prepareServiceRequestData($request->all());
+            $serviceRequestData = $this->prepareServiceRequestData($request->all(), $publisherId);
             $serviceRequest = ServiceRequest::create($serviceRequestData);
 
             // Load relationships for response
@@ -99,11 +115,17 @@ class ServiceRequestController extends Controller
     /**
      * Display the specified service request.
      */
-    public function show($id)
+    public function show(Request $request, $id)
     {
         try {
-            // Mock publisher ID - replace with auth when implemented
-            $publisherId = 1;
+            $publisherId = $this->resolvePublisherId($request);
+
+            if (! $publisherId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for publisher actions',
+                ], 401);
+            }
 
             $serviceRequest = ServiceRequest::byPublisher($publisherId)
                 ->with(['reviewer', 'approvedService'])
@@ -129,8 +151,14 @@ class ServiceRequestController extends Controller
     public function update(Request $request, $id)
     {
         try {
-            // Mock publisher ID - replace with auth when implemented
-            $publisherId = 1;
+            $publisherId = $this->resolvePublisherId($request);
+
+            if (! $publisherId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for publisher actions',
+                ], 401);
+            }
 
             $serviceRequest = ServiceRequest::byPublisher($publisherId)->findOrFail($id);
 
@@ -161,7 +189,7 @@ class ServiceRequestController extends Controller
                 ], 422);
             }
 
-            $updateData = $this->prepareServiceRequestData($request->all());
+            $updateData = $this->prepareServiceRequestData($request->all(), $publisherId);
             $updateData['status'] = 'pending_review'; // Reset status to pending
             $updateData['reviewed_by'] = null;
             $updateData['reviewed_at'] = null;
@@ -189,11 +217,17 @@ class ServiceRequestController extends Controller
      * Remove the specified service request from storage.
      * Only allowed if status is 'pending_review', 'rejected', or 'needs_modification'
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
         try {
-            // Mock publisher ID - replace with auth when implemented
-            $publisherId = 1;
+            $publisherId = $this->resolvePublisherId($request);
+
+            if (! $publisherId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for publisher actions',
+                ], 401);
+            }
 
             $serviceRequest = ServiceRequest::byPublisher($publisherId)->findOrFail($id);
 
@@ -257,7 +291,7 @@ class ServiceRequestController extends Controller
     /**
      * Prepare service request data for storage
      */
-    private function prepareServiceRequestData($data)
+    private function prepareServiceRequestData($data, int $publisherId)
     {
         return [
             'name' => $data['name'],
@@ -286,7 +320,12 @@ class ServiceRequestController extends Controller
             'terms_accepted' => $data['terms_accepted'] ?? false,
             'terms_accepted_at' => $data['terms_accepted'] ? now() : null,
             'status' => 'pending_review',
-            'publisher_id' => 1, // Mock publisher ID - replace with auth when implemented
+            'publisher_id' => $publisherId,
         ];
+    }
+
+    private function resolvePublisherId(Request $request): ?int
+    {
+        return $request->user()?->id ?? Auth::id();
     }
 }

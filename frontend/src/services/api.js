@@ -1,106 +1,105 @@
 import axios from 'axios'
 
-// Configure axios base URL
-const API_BASE_URL = process.env.NODE_ENV === 'production' 
-  ? '/api' 
-  : 'http://localhost:8000/api'
+const resolveBaseUrl = (override) => {
+  if (override) {
+    return override
+  }
 
-const apiClient = axios.create({
-  baseURL: API_BASE_URL,
-  headers: {
-    'Content-Type': 'application/json',
-    'Accept': 'application/json'
+  return process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:8000/api'
+}
+
+export const createApiClient = (axiosInstance = axios, options = {}) => {
+  const client = axiosInstance.create({
+    baseURL: resolveBaseUrl(options.baseURL),
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...options.headers
+    }
+  })
+
+  client.interceptors.request.use(
+    (config) => {
+      if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
+        const token = localStorage.getItem('token')
+        if (token) {
+          config.headers = config.headers ?? {}
+          config.headers.Authorization = `Bearer ${token}`
+        }
+      }
+
+      return config
+    },
+    (error) => Promise.reject(error)
+  )
+
+  client.interceptors.response.use(
+    (response) => response,
+    (error) => {
+      if (
+        error.response?.status === 401 &&
+        typeof localStorage !== 'undefined' &&
+        typeof localStorage.removeItem === 'function'
+      ) {
+        localStorage.removeItem('token')
+      }
+
+      return Promise.reject(error)
+    }
+  )
+
+  return client
+}
+
+export const createServiceCatalogAPI = (client) => ({
+  getAvailableFilters() {
+    return client.get('/catalog/filters')
+  },
+  getServiceCatalog(params = {}) {
+    return client.get('/catalog/services', { params })
+  },
+  getServiceDetails(id) {
+    return client.get(`/catalog/services/${id}`)
+  },
+  loadMockServices() {
+    return client.post('/catalog/load-mock-services')
   }
 })
 
-// Request interceptor
-apiClient.interceptors.request.use(
-  (config) => {
-    // Add auth token if available
-    const token = localStorage.getItem('token')
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    }
-    return config
-  },
-  (error) => {
-    return Promise.reject(error)
-  }
-)
-
-// Response interceptor
-apiClient.interceptors.response.use(
-  (response) => {
-    return response
-  },
-  (error) => {
-    if (error.response?.status === 401) {
-      // Handle unauthorized access
-      localStorage.removeItem('token')
-      // Redirect to login if needed
-    }
-    return Promise.reject(error)
-  }
-)
-
-// Service Catalog API
-export const serviceCatalogAPI = {
-  // Get available filters for the service catalog
-  getAvailableFilters() {
-    return apiClient.get('/catalog/filters')
-  },
-
-  // Get service catalog with filters and pagination
-  getServiceCatalog(params = {}) {
-    return apiClient.get('/catalog/services', { params })
-  },
-
-  // Get service details by ID
-  getServiceDetails(id) {
-    return apiClient.get(`/catalog/services/${id}`)
-  },
-
-  // Load mock services data
-  loadMockServices() {
-    return apiClient.post('/catalog/load-mock-services')
-  }
-}
-
-// Solicitudes API
-export const solicitudesAPI = {
+export const createSolicitudesAPI = (client) => ({
   getSolicitudes(params = {}) {
-    return apiClient.get('/solicitudes', { params })
+    return client.get('/solicitudes', { params })
   },
   approveSolicitud(id) {
-    return apiClient.post(`/solicitudes/${id}/approve`)
+    return client.post(`/solicitudes/${id}/approve`)
   },
   rejectSolicitud(id) {
-    return apiClient.post(`/solicitudes/${id}/reject`)
+    return client.post(`/solicitudes/${id}/reject`)
   }
-}
+})
 
-// Dashboard API (existing)
-export const dashboardAPI = {
+export const createDashboardAPI = (client) => ({
   getKPIs() {
-    return apiClient.get('/dashboard/kpis')
+    return client.get('/dashboard/kpis')
   },
-
   getUsageAnalytics(params = {}) {
-    return apiClient.get('/dashboard/analytics', { params })
+    return client.get('/dashboard/analytics', { params })
   },
-
   getServicePerformance() {
-    return apiClient.get('/dashboard/service-performance')
+    return client.get('/dashboard/service-performance')
   },
-
   getOfficeActivity() {
-    return apiClient.get('/dashboard/office-activity')
+    return client.get('/dashboard/office-activity')
   },
-
   getRecentLogs(params = {}) {
-    return apiClient.get('/dashboard/recent-logs', { params })
+    return client.get('/dashboard/recent-logs', { params })
   }
-}
+})
 
-// Export the main axios instance for custom requests
+const apiClient = createApiClient()
+
+export const serviceCatalogAPI = createServiceCatalogAPI(apiClient)
+export const solicitudesAPI = createSolicitudesAPI(apiClient)
+export const dashboardAPI = createDashboardAPI(apiClient)
+
 export default apiClient
