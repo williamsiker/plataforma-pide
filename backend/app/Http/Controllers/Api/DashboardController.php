@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
@@ -17,36 +17,36 @@ class DashboardController extends Controller
         try {
             // Get total services from our new services table
             $totalServices = DB::table('services')->count();
-            
+
             // Get total users as a proxy for offices/organizations
             $totalOffices = DB::table('users')->count();
-            
+
             // Get total service usages today (from our new service_usages table)
             $requestsToday = DB::table('service_usages')
                 ->whereDate('created_at', Carbon::today())
                 ->sum('requests_count');
-            
+
             // Get total service usages this month
             $requestsThisMonth = DB::table('service_usages')
                 ->whereMonth('created_at', Carbon::now()->month)
                 ->whereYear('created_at', Carbon::now()->year)
                 ->sum('requests_count');
-            
+
             // Get successful requests today (status 'success')
             $successfulRequestsToday = DB::table('service_usages')
                 ->whereDate('created_at', Carbon::today())
                 ->where('status', 'success')
                 ->sum('requests_count');
-            
+
             // Calculate success rate
             $successRate = $requestsToday > 0 ? round(($successfulRequestsToday / $requestsToday) * 100, 2) : 100;
-            
+
             // Get error requests today
             $errorRequestsToday = DB::table('service_usages')
                 ->whereDate('created_at', Carbon::today())
                 ->whereIn('status', ['error', 'timeout'])
                 ->sum('requests_count');
-            
+
             // Get top services by usage today
             $topServices = DB::table('service_usages')
                 ->select('services.name', DB::raw('SUM(service_usages.requests_count) as requests'))
@@ -56,10 +56,10 @@ class DashboardController extends Controller
                 ->orderBy('requests', 'desc')
                 ->limit(5)
                 ->get();
-            
+
             // Get active service plans
             $activePlans = DB::table('service_plans')->count();
-            
+
             return response()->json([
                 'status' => 'success',
                 'data' => [
@@ -70,20 +70,20 @@ class DashboardController extends Controller
                         'requests_this_month' => $requestsThisMonth ?: 0,
                         'success_rate' => $successRate,
                         'error_requests_today' => $errorRequestsToday ?: 0,
-                        'active_plans' => $activePlans
+                        'active_plans' => $activePlans,
                     ],
                     'top_services' => $topServices,
-                ]
+                ],
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to fetch KPIs',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
-    
+
     /**
      * Get usage analytics over time
      */
@@ -91,7 +91,7 @@ class DashboardController extends Controller
     {
         try {
             $days = $request->get('days', 7); // Default to 7 days
-            
+
             // Get daily usage for the past N days from service_usages
             $dailyUsage = DB::table('service_usages')
                 ->select(
@@ -104,15 +104,15 @@ class DashboardController extends Controller
                 ->groupBy(DB::raw('DATE(usage_date)'))
                 ->orderBy('date')
                 ->get();
-            
+
             // Get hourly usage for today (sample data since we don't have hourly breakdown)
             $hourlyUsage = collect(range(0, 23))->map(function ($hour) {
                 return [
                     'hour' => $hour,
-                    'requests' => rand(10, 100)
+                    'requests' => rand(10, 100),
                 ];
             });
-            
+
             // Get service usage distribution
             $serviceUsage = DB::table('service_usages')
                 ->select('services.name as service_name', DB::raw('SUM(service_usages.requests_count) as requests'))
@@ -121,24 +121,24 @@ class DashboardController extends Controller
                 ->groupBy('services.id', 'services.name')
                 ->orderBy('requests', 'desc')
                 ->get();
-            
+
             return response()->json([
                 'status' => 'success',
                 'data' => [
                     'daily_usage' => $dailyUsage,
                     'hourly_usage' => $hourlyUsage,
                     'service_usage' => $serviceUsage,
-                ]
+                ],
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to fetch analytics',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
-    
+
     /**
      * Get service performance metrics
      */
@@ -157,20 +157,20 @@ class DashboardController extends Controller
                 )
                 ->groupBy('services.id', 'services.name', 'services.description')
                 ->get();
-            
+
             return response()->json([
                 'status' => 'success',
-                'data' => $servicePerformance
+                'data' => $servicePerformance,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to fetch service performance',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
-    
+
     /**
      * Get office/organization activity (using users as offices proxy)
      */
@@ -189,20 +189,20 @@ class DashboardController extends Controller
                 ->groupBy('users.id', 'users.name', 'users.email')
                 ->orderBy('total_requests', 'desc')
                 ->get();
-            
+
             return response()->json([
                 'status' => 'success',
-                'data' => $officeActivity
+                'data' => $officeActivity,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to fetch office activity',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
-    
+
     /**
      * Get recent service usage logs with details
      */
@@ -210,7 +210,7 @@ class DashboardController extends Controller
     {
         try {
             $limit = $request->get('limit', 50);
-            
+
             $recentLogs = DB::table('service_usages')
                 ->leftJoin('services', 'service_usages.service_id', '=', 'services.id')
                 ->leftJoin('users', 'service_usages.user_id', '=', 'users.id')
@@ -223,16 +223,16 @@ class DashboardController extends Controller
                 ->orderBy('service_usages.created_at', 'desc')
                 ->limit($limit)
                 ->get();
-            
+
             return response()->json([
                 'status' => 'success',
-                'data' => $recentLogs
+                'data' => $recentLogs,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to fetch recent logs',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }

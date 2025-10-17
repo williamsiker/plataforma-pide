@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\ServiceRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\DB;
 
 class ServiceRequestController extends Controller
 {
@@ -18,36 +17,36 @@ class ServiceRequestController extends Controller
         try {
             // Mock publisher ID - replace with auth when implemented
             $publisherId = 1;
-            
+
             $query = ServiceRequest::byPublisher($publisherId)
                 ->with(['reviewer'])
                 ->orderBy('created_at', 'desc');
-            
+
             // Apply filters
-            if ($request->has('status') && !empty($request->status)) {
+            if ($request->has('status') && ! empty($request->status)) {
                 $query->where('status', $request->status);
             }
-            
-            if ($request->has('search') && !empty($request->search)) {
+
+            if ($request->has('search') && ! empty($request->search)) {
                 $search = $request->search;
-                $query->where(function($q) use ($search) {
+                $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
-                      ->orWhere('description', 'like', "%{$search}%");
+                        ->orWhere('description', 'like', "%{$search}%");
                 });
             }
-            
+
             $perPage = min($request->get('per_page', 10), 50);
             $serviceRequests = $query->paginate($perPage);
-            
+
             return response()->json([
                 'status' => 'success',
-                'data' => $serviceRequests
+                'data' => $serviceRequests,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to fetch service requests',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -60,39 +59,39 @@ class ServiceRequestController extends Controller
     {
         try {
             $validator = $this->validateServiceRequestData($request->all());
-            
+
             if ($validator->fails()) {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Validation failed',
-                    'errors' => $validator->errors()
+                    'errors' => $validator->errors(),
                 ], 422);
             }
-            
+
             // Check for unique service name
             if (ServiceRequest::where('name', $request->name)->exists()) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'A service request with this name already exists'
+                    'message' => 'A service request with this name already exists',
                 ], 422);
             }
-            
+
             $serviceRequestData = $this->prepareServiceRequestData($request->all());
             $serviceRequest = ServiceRequest::create($serviceRequestData);
-            
+
             // Load relationships for response
             $serviceRequest->load(['publisher']);
-            
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Service request submitted successfully and is pending admin review',
-                'data' => $serviceRequest
+                'data' => $serviceRequest,
             ], 201);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to submit service request',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -105,20 +104,20 @@ class ServiceRequestController extends Controller
         try {
             // Mock publisher ID - replace with auth when implemented
             $publisherId = 1;
-            
+
             $serviceRequest = ServiceRequest::byPublisher($publisherId)
                 ->with(['reviewer', 'approvedService'])
                 ->findOrFail($id);
-            
+
             return response()->json([
                 'status' => 'success',
-                'data' => $serviceRequest
+                'data' => $serviceRequest,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Service request not found',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 404);
         }
     }
@@ -132,56 +131,56 @@ class ServiceRequestController extends Controller
         try {
             // Mock publisher ID - replace with auth when implemented
             $publisherId = 1;
-            
+
             $serviceRequest = ServiceRequest::byPublisher($publisherId)->findOrFail($id);
-            
-            if (!$serviceRequest->canBeModified()) {
+
+            if (! $serviceRequest->canBeModified()) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'This service request cannot be modified in its current status'
+                    'message' => 'This service request cannot be modified in its current status',
                 ], 422);
             }
-            
+
             $validator = $this->validateServiceRequestData($request->all(), $id);
-            
+
             if ($validator->fails()) {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Validation failed',
-                    'errors' => $validator->errors()
+                    'errors' => $validator->errors(),
                 ], 422);
             }
-            
+
             // Check for unique service name (excluding current request)
             if (ServiceRequest::where('name', $request->name)
-                    ->where('id', '!=', $id)
-                    ->exists()) {
+                ->where('id', '!=', $id)
+                ->exists()) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'A service request with this name already exists'
+                    'message' => 'A service request with this name already exists',
                 ], 422);
             }
-            
+
             $updateData = $this->prepareServiceRequestData($request->all());
             $updateData['status'] = 'pending_review'; // Reset status to pending
             $updateData['reviewed_by'] = null;
             $updateData['reviewed_at'] = null;
             $updateData['review_notes'] = null;
             $updateData['rejection_reason'] = null;
-            
+
             $serviceRequest->update($updateData);
             $serviceRequest->load(['publisher']);
-            
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Service request updated successfully and is pending admin review',
-                'data' => $serviceRequest
+                'data' => $serviceRequest,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to update service request',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -195,27 +194,27 @@ class ServiceRequestController extends Controller
         try {
             // Mock publisher ID - replace with auth when implemented
             $publisherId = 1;
-            
+
             $serviceRequest = ServiceRequest::byPublisher($publisherId)->findOrFail($id);
-            
+
             if ($serviceRequest->isApproved() || $serviceRequest->hasApprovedService()) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Cannot delete an approved service request that has been created as a service'
+                    'message' => 'Cannot delete an approved service request that has been created as a service',
                 ], 422);
             }
-            
+
             $serviceRequest->delete();
-            
+
             return response()->json([
                 'status' => 'success',
-                'message' => 'Service request deleted successfully'
+                'message' => 'Service request deleted successfully',
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to delete service request',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -249,9 +248,9 @@ class ServiceRequestController extends Controller
             'max_requests_per_month' => 'required|integer|min:1',
             'features' => 'nullable|array',
             'justification' => 'required|string|min:50|max:2000',
-            'terms_accepted' => 'required|accepted'
+            'terms_accepted' => 'required|accepted',
         ];
-        
+
         return Validator::make($data, $rules);
     }
 
@@ -287,7 +286,7 @@ class ServiceRequestController extends Controller
             'terms_accepted' => $data['terms_accepted'] ?? false,
             'terms_accepted_at' => $data['terms_accepted'] ? now() : null,
             'status' => 'pending_review',
-            'publisher_id' => 1 // Mock publisher ID - replace with auth when implemented
+            'publisher_id' => 1, // Mock publisher ID - replace with auth when implemented
         ];
     }
 }

@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\ServiceRequest;
 use App\Models\EnhancedService;
+use App\Models\ServiceRequest;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class ServiceApprovalController extends Controller
 {
@@ -20,28 +20,28 @@ class ServiceApprovalController extends Controller
         try {
             $query = ServiceRequest::with(['publisher', 'reviewer'])
                 ->orderBy('created_at', 'desc');
-            
+
             // Apply filters
-            if ($request->has('status') && !empty($request->status)) {
+            if ($request->has('status') && ! empty($request->status)) {
                 $query->where('status', $request->status);
             }
-            
-            if ($request->has('publisher_id') && !empty($request->publisher_id)) {
+
+            if ($request->has('publisher_id') && ! empty($request->publisher_id)) {
                 $query->where('publisher_id', $request->publisher_id);
             }
-            
-            if ($request->has('search') && !empty($request->search)) {
+
+            if ($request->has('search') && ! empty($request->search)) {
                 $search = $request->search;
-                $query->where(function($q) use ($search) {
+                $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
-                      ->orWhere('description', 'like', "%{$search}%")
-                      ->orWhereHas('publisher', function($pub) use ($search) {
-                          $pub->where('name', 'like', "%{$search}%")
-                              ->orWhere('email', 'like', "%{$search}%");
-                      });
+                        ->orWhere('description', 'like', "%{$search}%")
+                        ->orWhereHas('publisher', function ($pub) use ($search) {
+                            $pub->where('name', 'like', "%{$search}%")
+                                ->orWhere('email', 'like', "%{$search}%");
+                        });
                 });
             }
-            
+
             // Get statistics
             $stats = [
                 'pending_review' => ServiceRequest::pendingReview()->count(),
@@ -49,20 +49,20 @@ class ServiceApprovalController extends Controller
                 'rejected' => ServiceRequest::rejected()->count(),
                 'needs_modification' => ServiceRequest::needsModification()->count(),
             ];
-            
+
             $perPage = min($request->get('per_page', 15), 100);
             $serviceRequests = $query->paginate($perPage);
-            
+
             return response()->json([
                 'status' => 'success',
                 'data' => $serviceRequests,
-                'stats' => $stats
+                'stats' => $stats,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to fetch service requests for review',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -75,16 +75,16 @@ class ServiceApprovalController extends Controller
         try {
             $serviceRequest = ServiceRequest::with(['publisher', 'reviewer', 'approvedService'])
                 ->findOrFail($id);
-            
+
             return response()->json([
                 'status' => 'success',
-                'data' => $serviceRequest
+                'data' => $serviceRequest,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Service request not found',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 404);
         }
     }
@@ -97,63 +97,63 @@ class ServiceApprovalController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'review_notes' => 'nullable|string|max:1000'
+                'review_notes' => 'nullable|string|max:1000',
             ]);
-            
+
             if ($validator->fails()) {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Validation failed',
-                    'errors' => $validator->errors()
+                    'errors' => $validator->errors(),
                 ], 422);
             }
-            
+
             DB::beginTransaction();
-            
+
             try {
                 $serviceRequest = ServiceRequest::findOrFail($id);
-                
-                if (!$serviceRequest->isPending()) {
+
+                if (! $serviceRequest->isPending()) {
                     return response()->json([
                         'status' => 'error',
-                        'message' => 'This service request has already been reviewed'
+                        'message' => 'This service request has already been reviewed',
                     ], 422);
                 }
-                
+
                 // Check if service name already exists in enhanced_services table
                 if (EnhancedService::where('name', $serviceRequest->name)->exists()) {
                     return response()->json([
                         'status' => 'error',
-                        'message' => 'A service with this name already exists'
+                        'message' => 'A service with this name already exists',
                     ], 422);
                 }
-                
+
                 // Create the actual service from the request
                 $service = $this->createServiceFromRequest($serviceRequest);
-                
+
                 // Update service request status
                 $serviceRequest->update([
                     'status' => 'approved',
                     'reviewed_by' => 1, // Mock admin ID
                     'reviewed_at' => now(),
                     'review_notes' => $request->review_notes,
-                    'approved_service_id' => $service->id
+                    'approved_service_id' => $service->id,
                 ]);
-                
+
                 DB::commit();
-                
+
                 // Load relationships for response
                 $serviceRequest->load(['reviewer', 'approvedService']);
-                
+
                 // TODO: Send notification to publisher
-                
+
                 return response()->json([
                     'status' => 'success',
                     'message' => 'Service request approved and service created successfully',
                     'data' => [
                         'service_request' => $serviceRequest,
-                        'created_service' => $service
-                    ]
+                        'created_service' => $service,
+                    ],
                 ]);
             } catch (\Exception $e) {
                 DB::rollback();
@@ -163,7 +163,7 @@ class ServiceApprovalController extends Controller
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to approve service request',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -177,49 +177,49 @@ class ServiceApprovalController extends Controller
         try {
             $validator = Validator::make($request->all(), [
                 'rejection_reason' => 'required|string|min:20|max:1000',
-                'review_notes' => 'nullable|string|max:1000'
+                'review_notes' => 'nullable|string|max:1000',
             ]);
-            
+
             if ($validator->fails()) {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Validation failed',
-                    'errors' => $validator->errors()
+                    'errors' => $validator->errors(),
                 ], 422);
             }
-            
+
             $serviceRequest = ServiceRequest::findOrFail($id);
-            
-            if (!$serviceRequest->isPending()) {
+
+            if (! $serviceRequest->isPending()) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'This service request has already been reviewed'
+                    'message' => 'This service request has already been reviewed',
                 ], 422);
             }
-            
+
             $serviceRequest->update([
                 'status' => 'rejected',
                 'reviewed_by' => 1, // Mock admin ID
                 'reviewed_at' => now(),
                 'review_notes' => $request->review_notes,
-                'rejection_reason' => $request->rejection_reason
+                'rejection_reason' => $request->rejection_reason,
             ]);
-            
+
             // Load relationships for response
             $serviceRequest->load(['reviewer']);
-            
+
             // TODO: Send notification to publisher
-            
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Service request rejected successfully',
-                'data' => $serviceRequest
+                'data' => $serviceRequest,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to reject service request',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -232,48 +232,48 @@ class ServiceApprovalController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'review_notes' => 'required|string|min:20|max:1000'
+                'review_notes' => 'required|string|min:20|max:1000',
             ]);
-            
+
             if ($validator->fails()) {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Validation failed',
-                    'errors' => $validator->errors()
+                    'errors' => $validator->errors(),
                 ], 422);
             }
-            
+
             $serviceRequest = ServiceRequest::findOrFail($id);
-            
-            if (!$serviceRequest->isPending()) {
+
+            if (! $serviceRequest->isPending()) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'This service request has already been reviewed'
+                    'message' => 'This service request has already been reviewed',
                 ], 422);
             }
-            
+
             $serviceRequest->update([
                 'status' => 'needs_modification',
                 'reviewed_by' => 1, // Mock admin ID
                 'reviewed_at' => now(),
-                'review_notes' => $request->review_notes
+                'review_notes' => $request->review_notes,
             ]);
-            
+
             // Load relationships for response
             $serviceRequest->load(['reviewer']);
-            
+
             // TODO: Send notification to publisher
-            
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Modification request sent to publisher successfully',
-                'data' => $serviceRequest
+                'data' => $serviceRequest,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to request modifications',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -285,16 +285,16 @@ class ServiceApprovalController extends Controller
     {
         try {
             $count = ServiceRequest::pendingReview()->count();
-            
+
             return response()->json([
                 'status' => 'success',
-                'data' => ['pending_count' => $count]
+                'data' => ['pending_count' => $count],
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to fetch pending count',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -334,9 +334,9 @@ class ServiceApprovalController extends Controller
             'approved_by' => 1, // Mock admin ID
             'approved_at' => now(),
             'terms_accepted' => $serviceRequest->terms_accepted,
-            'terms_accepted_at' => $serviceRequest->terms_accepted_at
+            'terms_accepted_at' => $serviceRequest->terms_accepted_at,
         ];
-        
+
         return EnhancedService::create($serviceData);
     }
 }

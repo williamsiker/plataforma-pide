@@ -25,7 +25,7 @@ return new class extends Migration
             $table->enum('status', ['success', 'error', 'timeout'])->default('success');
             $table->text('response_time_ms')->nullable();
             $table->timestamps();
-            
+
             $table->index(['user_id', 'service_id', 'usage_date']);
             $table->index(['service_id', 'usage_date']);
         });

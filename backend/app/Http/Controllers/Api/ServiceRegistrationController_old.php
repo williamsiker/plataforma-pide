@@ -5,9 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\EnhancedService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Carbon\Carbon;
 
 class ServiceRegistrationController extends Controller
 {
@@ -20,42 +18,42 @@ class ServiceRegistrationController extends Controller
         try {
             // Mock publisher ID - replace with auth when implemented
             $publisherId = 1;
-            
+
             $query = EnhancedService::byPublisher($publisherId)
                 ->with(['approver', 'sourceRequest'])
                 ->whereIn('status', ['ready_to_publish', 'published', 'active'])
                 ->orderBy('created_at', 'desc');
-            
+
             // Apply search filter if provided
-            if ($request->has('search') && !empty($request->search)) {
+            if ($request->has('search') && ! empty($request->search)) {
                 $search = $request->search;
-                $query->where(function($q) use ($search) {
+                $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
-                      ->orWhere('description', 'like', "%{$search}%");
+                        ->orWhere('description', 'like', "%{$search}%");
                 });
             }
-            
+
             // Apply status filter if provided
-            if ($request->has('status') && !empty($request->status)) {
+            if ($request->has('status') && ! empty($request->status)) {
                 $query->where('status', $request->status);
             }
-            
+
             $perPage = min($request->get('per_page', 10), 50);
             $services = $query->paginate($perPage);
-            
+
             return response()->json([
                 'status' => 'success',
-                'data' => $services
+                'data' => $services,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to fetch approved services',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
-    
+
     /**
      * Get service details
      */
@@ -63,31 +61,31 @@ class ServiceRegistrationController extends Controller
     {
         try {
             $service = $this->findServiceById($id);
-            
-            if (!$service) {
+
+            if (! $service) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Service not found'
+                    'message' => 'Service not found',
                 ], 404);
             }
-            
+
             // Get versions
             $versions = $this->getServiceVersions($id);
             $service['versions'] = $versions;
-            
+
             return response()->json([
                 'status' => 'success',
-                'data' => $service
+                'data' => $service,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to fetch service details',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
-    
+
     /**
      * Update service
      */
@@ -95,43 +93,43 @@ class ServiceRegistrationController extends Controller
     {
         try {
             $service = $this->findServiceById($id);
-            
-            if (!$service) {
+
+            if (! $service) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Service not found'
+                    'message' => 'Service not found',
                 ], 404);
             }
-            
+
             $validator = $this->validateServiceData($request->all(), $id);
-            
+
             if ($validator->fails()) {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Validation failed',
-                    'errors' => $validator->errors()
+                    'errors' => $validator->errors(),
                 ], 422);
             }
-            
+
             $serviceData = $this->prepareServiceData($request->all());
             $serviceData['status'] = 'pending'; // Reset to pending after update
-            
+
             $updatedService = $this->updateServiceRecord($id, $serviceData);
-            
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Service updated successfully and pending approval',
-                'data' => $updatedService
+                'data' => $updatedService,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to update service',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
-    
+
     /**
      * Create new version of service
      */
@@ -139,14 +137,14 @@ class ServiceRegistrationController extends Controller
     {
         try {
             $service = $this->findServiceById($id);
-            
-            if (!service) {
+
+            if (! service) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Service not found'
+                    'message' => 'Service not found',
                 ], 404);
             }
-            
+
             $validator = Validator::make($request->all(), [
                 'version_number' => 'required|string|max:50',
                 'version_description' => 'nullable|string',
@@ -154,25 +152,25 @@ class ServiceRegistrationController extends Controller
                 'changelog' => 'nullable|array',
                 'breaking_changes' => 'nullable|array',
                 'parameters' => 'nullable|array',
-                'responses' => 'nullable|array'
+                'responses' => 'nullable|array',
             ]);
-            
+
             if ($validator->fails()) {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Validation failed',
-                    'errors' => $validator->errors()
+                    'errors' => $validator->errors(),
                 ], 422);
             }
-            
+
             // Check if version already exists
             if ($this->versionExists($id, $request->version_number)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Version already exists for this service'
+                    'message' => 'Version already exists for this service',
                 ], 422);
             }
-            
+
             $versionData = [
                 'service_id' => $id,
                 'version_number' => $request->version_number,
@@ -185,25 +183,25 @@ class ServiceRegistrationController extends Controller
                 'status' => 'active',
                 'is_default' => $request->is_default ?? false,
                 'created_at' => now(),
-                'updated_at' => now()
+                'updated_at' => now(),
             ];
-            
+
             $version = $this->createVersionRecord($versionData);
-            
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Service version created successfully',
-                'data' => $version
+                'data' => $version,
             ], 201);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to create service version',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
-    
+
     /**
      * Admin approval/rejection endpoints
      */
@@ -211,74 +209,74 @@ class ServiceRegistrationController extends Controller
     {
         try {
             $service = $this->findServiceById($id);
-            
-            if (!$service) {
+
+            if (! $service) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Service not found'
+                    'message' => 'Service not found',
                 ], 404);
             }
-            
+
             $updateData = [
                 'status' => 'active',
                 'approved_by' => 1, // Mock admin ID
                 'approved_at' => now(),
                 'approval_notes' => $request->notes,
-                'updated_at' => now()
+                'updated_at' => now(),
             ];
-            
+
             $this->updateServiceRecord($id, $updateData);
-            
+
             return response()->json([
                 'status' => 'success',
-                'message' => 'Service approved successfully'
+                'message' => 'Service approved successfully',
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to approve service',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
-    
+
     public function reject(Request $request, $id)
     {
         try {
             $service = $this->findServiceById($id);
-            
-            if (!$service) {
+
+            if (! $service) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Service not found'
+                    'message' => 'Service not found',
                 ], 404);
             }
-            
+
             $updateData = [
                 'status' => 'rejected',
                 'approved_by' => 1, // Mock admin ID
                 'approved_at' => now(),
                 'rejection_reason' => $request->reason ?? 'No reason provided',
-                'updated_at' => now()
+                'updated_at' => now(),
             ];
-            
+
             $this->updateServiceRecord($id, $updateData);
-            
+
             return response()->json([
                 'status' => 'success',
-                'message' => 'Service rejected successfully'
+                'message' => 'Service rejected successfully',
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to reject service',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
-    
+
     // Private helper methods using static data for demo
-    
+
     private function getServicesQuery()
     {
         // Mock data for demo - in real implementation this would query enhanced_services table
@@ -302,7 +300,7 @@ class ServiceRegistrationController extends Controller
                 'terms_accepted' => true,
                 'terms_accepted_at' => now()->subDays(1),
                 'created_at' => now()->subDays(2),
-                'updated_at' => now()->subDay()
+                'updated_at' => now()->subDay(),
             ],
             [
                 'id' => 2,
@@ -324,29 +322,30 @@ class ServiceRegistrationController extends Controller
                 'terms_accepted' => true,
                 'terms_accepted_at' => now()->subDays(7),
                 'created_at' => now()->subDays(10),
-                'updated_at' => now()->subDays(5)
-            ]
+                'updated_at' => now()->subDays(5),
+            ],
         ]);
     }
-    
+
     private function findServiceById($id)
     {
         $services = $this->getServicesQuery();
+
         return $services->firstWhere('id', $id);
     }
-    
+
     private function serviceNameExists($name, $excludeId = null)
     {
         $services = $this->getServicesQuery();
         $existing = $services->where('name', $name);
-        
+
         if ($excludeId) {
             $existing = $existing->where('id', '!=', $excludeId);
         }
-        
+
         return $existing->isNotEmpty();
     }
-    
+
     private function validateServiceData($data, $excludeId = null)
     {
         $rules = [
@@ -372,12 +371,12 @@ class ServiceRegistrationController extends Controller
             'max_requests_per_day' => 'required|integer|min:1',
             'max_requests_per_month' => 'required|integer|min:1',
             'features' => 'nullable|array',
-            'terms_accepted' => 'required|accepted'
+            'terms_accepted' => 'required|accepted',
         ];
-        
+
         return Validator::make($data, $rules);
     }
-    
+
     private function prepareServiceData($data)
     {
         return [
@@ -408,25 +407,27 @@ class ServiceRegistrationController extends Controller
             'terms_accepted' => $data['terms_accepted'] ?? false,
             'terms_accepted_at' => $data['terms_accepted'] ? now() : null,
             'created_at' => now(),
-            'updated_at' => now()
+            'updated_at' => now(),
         ];
     }
-    
+
     private function createServiceRecord($data)
     {
         // Mock creation - in real implementation this would insert to database
         $data['id'] = rand(1000, 9999);
+
         return $data;
     }
-    
+
     private function updateServiceRecord($id, $data)
     {
         // Mock update - in real implementation this would update database
         $data['id'] = $id;
         $data['updated_at'] = now();
+
         return $data;
     }
-    
+
     private function createInitialVersion($serviceId, $data)
     {
         $versionData = [
@@ -439,19 +440,20 @@ class ServiceRegistrationController extends Controller
             'status' => 'active',
             'is_default' => true,
             'created_at' => now(),
-            'updated_at' => now()
+            'updated_at' => now(),
         ];
-        
+
         return $this->createVersionRecord($versionData);
     }
-    
+
     private function createVersionRecord($data)
     {
         // Mock creation - in real implementation this would insert to service_versions table
         $data['id'] = rand(1000, 9999);
+
         return $data;
     }
-    
+
     private function getServiceVersions($serviceId)
     {
         // Mock versions data
@@ -465,7 +467,7 @@ class ServiceRegistrationController extends Controller
                 'is_default' => false,
                 'endpoint_url' => 'https://api.example.com/v1/service',
                 'deprecated_at' => now()->subMonths(2),
-                'created_at' => now()->subMonths(6)
+                'created_at' => now()->subMonths(6),
             ],
             [
                 'id' => 2,
@@ -475,14 +477,15 @@ class ServiceRegistrationController extends Controller
                 'status' => 'active',
                 'is_default' => true,
                 'endpoint_url' => 'https://api.example.com/v2/service',
-                'created_at' => now()->subMonths(2)
-            ]
+                'created_at' => now()->subMonths(2),
+            ],
         ];
     }
-    
+
     private function versionExists($serviceId, $versionNumber)
     {
         $versions = $this->getServiceVersions($serviceId);
+
         return collect($versions)->contains('version_number', $versionNumber);
     }
 }

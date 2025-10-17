@@ -46,7 +46,7 @@ return new class extends Migration
             $table->text('rejection_reason')->nullable();
             $table->unsignedBigInteger('approved_service_id')->nullable(); // Link to created service if approved
             $table->timestamps();
-            
+
             $table->index(['publisher_id', 'status']);
             $table->index('status');
             $table->unique('name'); // Ensure unique service names

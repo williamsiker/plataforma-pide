@@ -39,7 +39,7 @@ class ServiceRequest extends Model
         'reviewed_at',
         'review_notes',
         'rejection_reason',
-        'approved_service_id'
+        'approved_service_id',
     ];
 
     protected $casts = [
@@ -130,6 +130,6 @@ class ServiceRequest extends Model
 
     public function hasApprovedService(): bool
     {
-        return !is_null($this->approved_service_id);
+        return ! is_null($this->approved_service_id);
     }
 }

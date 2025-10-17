@@ -7,8 +7,8 @@ Route::get('/', function () {
 });
 
 Route::prefix('api')->group(function () {
-    Route::get('/test', fn() => response()->json(['message'=>'testt']));
-    
+    Route::get('/test', fn () => response()->json(['message' => 'testt']));
+
     // Dashboard API routes
     Route::prefix('dashboard')->group(function () {
         Route::get('/kpis', [\App\Http\Controllers\Api\DashboardController::class, 'getKPIs']);
@@ -17,7 +17,7 @@ Route::prefix('api')->group(function () {
         Route::get('/office-activity', [\App\Http\Controllers\Api\DashboardController::class, 'getOfficeActivity']);
         Route::get('/recent-logs', [\App\Http\Controllers\Api\DashboardController::class, 'getRecentLogs']);
     });
-    
+
     // Service Catalog API routes (Consumer side - HU001°)
     Route::prefix('catalog')->group(function () {
         Route::get('/filters', [\App\Http\Controllers\Api\ServiceCatalogController::class, 'getAvailableFilters']);
@@ -25,7 +25,7 @@ Route::prefix('api')->group(function () {
         Route::get('/services/{id}', [\App\Http\Controllers\Api\ServiceCatalogController::class, 'getServiceDetails']);
         Route::post('/load-mock-services', [\App\Http\Controllers\Api\ServiceCatalogController::class, 'loadMockServices']);
     });
-    
+
     // PHASE 1: Service Requests (Publisher side - HU001)
     Route::prefix('service-requests')->group(function () {
         Route::get('/', [\App\Http\Controllers\Api\ServiceRequestController::class, 'index']);
@@ -34,7 +34,7 @@ Route::prefix('api')->group(function () {
         Route::put('/{id}', [\App\Http\Controllers\Api\ServiceRequestController::class, 'update']);
         Route::delete('/{id}', [\App\Http\Controllers\Api\ServiceRequestController::class, 'destroy']);
     });
-    
+
     // PHASE 2: Service Approval (Admin side - HU001_ADMIN)
     Route::prefix('admin/service-approvals')->group(function () {
         Route::get('/', [\App\Http\Controllers\Api\ServiceApprovalController::class, 'index']);
@@ -44,7 +44,7 @@ Route::prefix('api')->group(function () {
         Route::post('/{id}/reject', [\App\Http\Controllers\Api\ServiceApprovalController::class, 'reject']);
         Route::post('/{id}/request-modifications', [\App\Http\Controllers\Api\ServiceApprovalController::class, 'requestModifications']);
     });
-    
+
     // PHASE 3: Service Management and Publication (Publisher side - Enhanced Services)
     Route::prefix('services')->group(function () {
         Route::get('/', [\App\Http\Controllers\Api\ServiceRegistrationController::class, 'index']); // List approved services ready for publication

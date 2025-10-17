@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class EnhancedService extends Model
 {
     protected $table = 'enhanced_services';
-    
+
     protected $fillable = [
         'name',
         'description',

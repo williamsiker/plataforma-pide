@@ -4,8 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
-use Carbon\Carbon;
 
 class ServiceCatalogController extends Controller
 {
@@ -17,7 +15,7 @@ class ServiceCatalogController extends Controller
         try {
             // Load services from JSON file
             $services = $this->loadServicesFromJson();
-            
+
             // Get unique categories
             $categories = array_values(array_unique(array_column($services, 'category')));
 
@@ -27,21 +25,21 @@ class ServiceCatalogController extends Controller
                 ['label' => '1 - 50', 'min' => 1, 'max' => 50],
                 ['label' => '51 - 100', 'min' => 51, 'max' => 100],
                 ['label' => '101 - 500', 'min' => 101, 'max' => 500],
-                ['label' => '500+', 'min' => 500, 'max' => null]
+                ['label' => '500+', 'min' => 500, 'max' => null],
             ];
 
             // Service status options
             $statusOptions = [
                 ['value' => 'active', 'label' => 'Active'],
                 ['value' => 'maintenance', 'label' => 'Maintenance'],
-                ['value' => 'inactive', 'label' => 'Inactive']
+                ['value' => 'inactive', 'label' => 'Inactive'],
             ];
 
             // Request limit filters
             $requestLimits = [
                 ['label' => 'Up to 1,000/day', 'max_daily' => 1000],
                 ['label' => '1,000 - 10,000/day', 'max_daily' => 10000],
-                ['label' => '10,000+/day', 'max_daily' => null]
+                ['label' => '10,000+/day', 'max_daily' => null],
             ];
 
             return response()->json([
@@ -50,14 +48,14 @@ class ServiceCatalogController extends Controller
                     'categories' => $categories,
                     'price_ranges' => $priceRanges,
                     'status_options' => $statusOptions,
-                    'request_limits' => $requestLimits
-                ]
+                    'request_limits' => $requestLimits,
+                ],
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to fetch filters',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -73,46 +71,46 @@ class ServiceCatalogController extends Controller
             $services = $allServices;
 
             // Apply filters
-            if ($request->has('category') && !empty($request->category)) {
-                $services = array_filter($services, function($service) use ($request) {
+            if ($request->has('category') && ! empty($request->category)) {
+                $services = array_filter($services, function ($service) use ($request) {
                     return $service['category'] === $request->category;
                 });
             }
 
-            if ($request->has('status') && !empty($request->status)) {
-                $services = array_filter($services, function($service) use ($request) {
+            if ($request->has('status') && ! empty($request->status)) {
+                $services = array_filter($services, function ($service) use ($request) {
                     return $service['status'] === $request->status;
                 });
             }
 
             // Price range filter
             if ($request->has('min_price')) {
-                $services = array_filter($services, function($service) use ($request) {
+                $services = array_filter($services, function ($service) use ($request) {
                     return $service['base_price'] >= $request->min_price;
                 });
             }
             if ($request->has('max_price') && $request->max_price !== null) {
-                $services = array_filter($services, function($service) use ($request) {
+                $services = array_filter($services, function ($service) use ($request) {
                     return $service['base_price'] <= $request->max_price;
                 });
             }
 
             // Request limit filter
             if ($request->has('min_daily_requests')) {
-                $services = array_filter($services, function($service) use ($request) {
+                $services = array_filter($services, function ($service) use ($request) {
                     return $service['max_requests_per_day'] >= $request->min_daily_requests;
                 });
             }
             if ($request->has('max_daily_requests') && $request->max_daily_requests !== null) {
-                $services = array_filter($services, function($service) use ($request) {
+                $services = array_filter($services, function ($service) use ($request) {
                     return $service['max_requests_per_day'] <= $request->max_daily_requests;
                 });
             }
 
             // Search by name or description
-            if ($request->has('search') && !empty($request->search)) {
+            if ($request->has('search') && ! empty($request->search)) {
                 $search = strtolower($request->search);
-                $services = array_filter($services, function($service) use ($search) {
+                $services = array_filter($services, function ($service) use ($search) {
                     return strpos(strtolower($service['name']), $search) !== false ||
                            strpos(strtolower($service['description']), $search) !== false;
                 });
@@ -121,18 +119,18 @@ class ServiceCatalogController extends Controller
             // Sorting
             $sortBy = $request->get('sort_by', 'name');
             $sortOrder = $request->get('sort_order', 'asc');
-            
+
             if (in_array($sortBy, ['name', 'category', 'base_price', 'created_at', 'status'])) {
-                usort($services, function($a, $b) use ($sortBy, $sortOrder) {
+                usort($services, function ($a, $b) use ($sortBy, $sortOrder) {
                     $aVal = $a[$sortBy];
                     $bVal = $b[$sortBy];
-                    
+
                     if ($sortBy === 'base_price') {
                         $comparison = $aVal <=> $bVal;
                     } else {
                         $comparison = strcasecmp($aVal, $bVal);
                     }
-                    
+
                     return $sortOrder === 'asc' ? $comparison : -$comparison;
                 });
             }
@@ -158,15 +156,15 @@ class ServiceCatalogController extends Controller
                         'total' => $total,
                         'last_page' => (int) ceil($total / $perPage),
                         'has_next_page' => $page < ceil($total / $perPage),
-                        'has_prev_page' => $page > 1
-                    ]
-                ]
+                        'has_prev_page' => $page > 1,
+                    ],
+                ],
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to fetch service catalog',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -179,7 +177,7 @@ class ServiceCatalogController extends Controller
         try {
             // Load services from JSON file
             $services = $this->loadServicesFromJson();
-            
+
             // Find service by ID
             $service = null;
             foreach ($services as $s) {
@@ -189,22 +187,22 @@ class ServiceCatalogController extends Controller
                 }
             }
 
-            if (!$service) {
+            if (! $service) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Service not found'
+                    'message' => 'Service not found',
                 ], 404);
             }
 
             return response()->json([
                 'status' => 'success',
-                'data' => $service
+                'data' => $service,
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to fetch service details',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -219,14 +217,14 @@ class ServiceCatalogController extends Controller
                 'status' => 'success',
                 'message' => 'Mock services are ready to use from static JSON file',
                 'data' => [
-                    'services_count' => 6
-                ]
+                    'services_count' => 6,
+                ],
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Failed to load mock services',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -237,12 +235,13 @@ class ServiceCatalogController extends Controller
     private function loadServicesFromJson()
     {
         $filePath = storage_path('mock-services.json');
-        
-        if (!file_exists($filePath)) {
+
+        if (! file_exists($filePath)) {
             return [];
         }
-        
+
         $jsonContent = file_get_contents($filePath);
+
         return json_decode($jsonContent, true) ?: [];
     }
 }
