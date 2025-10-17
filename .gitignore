@@ -7,6 +7,7 @@ backend/vendor
 backend/node_modules
 backend/.env*
 backend/storage/*
+!backend/storage/mock-services.json
 !backend/storage/app/public
 backend/public/build
 backend/public/hot

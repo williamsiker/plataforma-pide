@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\EnhancedService;
 use App\Models\ServiceRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
@@ -18,6 +19,15 @@ class ServiceApprovalController extends Controller
     public function index(Request $request)
     {
         try {
+            $adminId = $this->resolveAdminId($request);
+
+            if (! $adminId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for admin actions',
+                ], 401);
+            }
+
             $query = ServiceRequest::with(['publisher', 'reviewer'])
                 ->orderBy('created_at', 'desc');
 
@@ -70,9 +80,18 @@ class ServiceApprovalController extends Controller
     /**
      * Display the specified service request for detailed review.
      */
-    public function show($id)
+    public function show(Request $request, $id)
     {
         try {
+            $adminId = $this->resolveAdminId($request);
+
+            if (! $adminId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for admin actions',
+                ], 401);
+            }
+
             $serviceRequest = ServiceRequest::with(['publisher', 'reviewer', 'approvedService'])
                 ->findOrFail($id);
 
@@ -96,6 +115,15 @@ class ServiceApprovalController extends Controller
     public function approve(Request $request, $id)
     {
         try {
+            $adminId = $this->resolveAdminId($request);
+
+            if (! $adminId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for admin actions',
+                ], 401);
+            }
+
             $validator = Validator::make($request->all(), [
                 'review_notes' => 'nullable|string|max:1000',
             ]);
@@ -129,12 +157,12 @@ class ServiceApprovalController extends Controller
                 }
 
                 // Create the actual service from the request
-                $service = $this->createServiceFromRequest($serviceRequest);
+                $service = $this->createServiceFromRequest($serviceRequest, $adminId);
 
                 // Update service request status
                 $serviceRequest->update([
                     'status' => 'approved',
-                    'reviewed_by' => 1, // Mock admin ID
+                    'reviewed_by' => $adminId,
                     'reviewed_at' => now(),
                     'review_notes' => $request->review_notes,
                     'approved_service_id' => $service->id,
@@ -175,6 +203,15 @@ class ServiceApprovalController extends Controller
     public function reject(Request $request, $id)
     {
         try {
+            $adminId = $this->resolveAdminId($request);
+
+            if (! $adminId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for admin actions',
+                ], 401);
+            }
+
             $validator = Validator::make($request->all(), [
                 'rejection_reason' => 'required|string|min:20|max:1000',
                 'review_notes' => 'nullable|string|max:1000',
@@ -199,7 +236,7 @@ class ServiceApprovalController extends Controller
 
             $serviceRequest->update([
                 'status' => 'rejected',
-                'reviewed_by' => 1, // Mock admin ID
+                'reviewed_by' => $adminId,
                 'reviewed_at' => now(),
                 'review_notes' => $request->review_notes,
                 'rejection_reason' => $request->rejection_reason,
@@ -231,6 +268,15 @@ class ServiceApprovalController extends Controller
     public function requestModifications(Request $request, $id)
     {
         try {
+            $adminId = $this->resolveAdminId($request);
+
+            if (! $adminId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required for admin actions',
+                ], 401);
+            }
+
             $validator = Validator::make($request->all(), [
                 'review_notes' => 'required|string|min:20|max:1000',
             ]);
@@ -254,7 +300,7 @@ class ServiceApprovalController extends Controller
 
             $serviceRequest->update([
                 'status' => 'needs_modification',
-                'reviewed_by' => 1, // Mock admin ID
+                'reviewed_by' => $adminId,
                 'reviewed_at' => now(),
                 'review_notes' => $request->review_notes,
             ]);
@@ -302,7 +348,7 @@ class ServiceApprovalController extends Controller
     /**
      * Create a service from an approved service request
      */
-    private function createServiceFromRequest(ServiceRequest $serviceRequest): EnhancedService
+    private function createServiceFromRequest(ServiceRequest $serviceRequest, int $adminId): EnhancedService
     {
         // Map service request data to enhanced service model
         $serviceData = [
@@ -331,12 +377,17 @@ class ServiceApprovalController extends Controller
             'max_requests_per_day' => $serviceRequest->max_requests_per_day,
             'max_requests_per_month' => $serviceRequest->max_requests_per_month,
             'features' => $serviceRequest->features,
-            'approved_by' => 1, // Mock admin ID
+            'approved_by' => $adminId,
             'approved_at' => now(),
             'terms_accepted' => $serviceRequest->terms_accepted,
             'terms_accepted_at' => $serviceRequest->terms_accepted_at,
         ];
 
         return EnhancedService::create($serviceData);
+    }
+
+    private function resolveAdminId(Request $request): ?int
+    {
+        return $request->user()?->id ?? Auth::id();
     }
 }

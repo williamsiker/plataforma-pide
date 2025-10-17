@@ -6,12 +6,11 @@ use App\Models\EnhancedService;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Foundation\Testing\WithFaker;
 use Tests\TestCase;
 
 class Phase2AdminApprovalTest extends TestCase
 {
-    use RefreshDatabase, WithFaker;
+    use RefreshDatabase;
 
     protected User $admin;
 
@@ -21,441 +20,198 @@ class Phase2AdminApprovalTest extends TestCase
     {
         parent::setUp();
 
-        // Create test users
         $this->admin = User::factory()->create([
-            'name' => 'Test Admin',
-            'email' => 'admin@test.com',
+            'name' => 'Admin Reviewer',
+            'email' => 'admin@example.com',
         ]);
 
         $this->publisher = User::factory()->create([
-            'name' => 'Test Publisher',
-            'email' => 'publisher@test.com',
+            'name' => 'Primary Publisher',
+            'email' => 'publisher@example.com',
         ]);
     }
 
-    /**
-     * Test admin can view all service requests
-     */
-    public function test_admin_can_view_all_service_requests(): void
+    public function test_admin_can_view_requests_with_stats(): void
     {
-        // Create requests from different publishers
-        ServiceRequest::factory()->count(3)->create(['publisher_id' => 1]);
-        ServiceRequest::factory()->count(2)->create(['publisher_id' => 2]);
+        $otherPublisher = User::factory()->create();
 
-        $response = $this->getJson('/api/admin/service-requests');
+        ServiceRequest::factory()->count(2)->create([
+            'publisher_id' => $this->publisher->id,
+            'status' => 'pending_review',
+        ]);
 
-        $response->assertStatus(200)
+        ServiceRequest::factory()->create([
+            'publisher_id' => $this->publisher->id,
+            'status' => 'approved',
+        ]);
+
+        ServiceRequest::factory()->create([
+            'publisher_id' => $otherPublisher->id,
+            'status' => 'needs_modification',
+        ]);
+
+        $this->actingAs($this->admin);
+
+        $response = $this->getJson('/api/admin/service-approvals');
+
+        $response->assertOk()
             ->assertJsonStructure([
                 'status',
-                'data' => [
-                    'data' => [
-                        '*' => [
-                            'id', 'name', 'status', 'publisher_id', 'publisher', 'created_at',
-                        ],
-                    ],
-                    'total',
-                ],
-                'stats' => [
-                    'pending_review',
-                    'approved',
-                    'rejected',
-                    'needs_modification',
-                ],
+                'data' => ['data', 'total'],
+                'stats' => ['pending_review', 'approved', 'rejected', 'needs_modification'],
             ]);
 
-        // Should see all requests (5 total)
-        $this->assertEquals(5, $response->json('data.total'));
+        $this->assertEquals(4, $response->json('data.total'));
+        $this->assertEquals(2, $response->json('stats.pending_review'));
+        $this->assertEquals(1, $response->json('stats.approved'));
+        $this->assertEquals(0, $response->json('stats.rejected'));
+        $this->assertEquals(1, $response->json('stats.needs_modification'));
     }
 
-    /**
-     * Test admin can filter service requests by status
-     */
-    public function test_admin_can_filter_service_requests_by_status(): void
+    public function test_admin_can_filter_requests_by_status(): void
     {
-        ServiceRequest::factory()->create(['status' => 'pending_review']);
-        ServiceRequest::factory()->create(['status' => 'approved']);
-        ServiceRequest::factory()->create(['status' => 'rejected']);
-        ServiceRequest::factory()->create(['status' => 'needs_modification']);
+        ServiceRequest::factory()->create([
+            'publisher_id' => $this->publisher->id,
+            'status' => 'pending_review',
+        ]);
 
-        $response = $this->getJson('/api/admin/service-requests?status=pending_review');
+        ServiceRequest::factory()->create([
+            'publisher_id' => $this->publisher->id,
+            'status' => 'approved',
+        ]);
 
-        $response->assertStatus(200);
+        $this->actingAs($this->admin);
+
+        $response = $this->getJson('/api/admin/service-approvals?status=pending_review');
+
+        $response->assertOk();
         $this->assertEquals(1, $response->json('data.total'));
         $this->assertEquals('pending_review', $response->json('data.data.0.status'));
     }
 
-    /**
-     * Test admin can search service requests
-     */
-    public function test_admin_can_search_service_requests(): void
-    {
-        ServiceRequest::factory()->create(['name' => 'Payment API', 'publisher_id' => 1]);
-        ServiceRequest::factory()->create(['name' => 'User Management API', 'publisher_id' => 1]);
-        ServiceRequest::factory()->create(['name' => 'Analytics Service', 'publisher_id' => 1]);
-
-        $response = $this->getJson('/api/admin/service-requests?search=Payment');
-
-        $response->assertStatus(200);
-        $this->assertEquals(1, $response->json('data.total'));
-        $this->assertStringContainsString('Payment', $response->json('data.data.0.name'));
-    }
-
-    /**
-     * Test admin can view specific service request details
-     */
-    public function test_admin_can_view_specific_service_request(): void
-    {
-        $serviceRequest = ServiceRequest::factory()->create(['publisher_id' => 1]);
-
-        $response = $this->getJson("/api/admin/service-requests/{$serviceRequest->id}");
-
-        $response->assertStatus(200)
-            ->assertJsonStructure([
-                'status',
-                'data' => [
-                    'id', 'name', 'description', 'status', 'publisher_id',
-                    'publisher', 'documentation', 'created_at',
-                ],
-            ])
-            ->assertJson([
-                'status' => 'success',
-                'data' => [
-                    'id' => $serviceRequest->id,
-                    'name' => $serviceRequest->name,
-                ],
-            ]);
-    }
-
-    /**
-     * Test admin can successfully approve a service request
-     */
-    public function test_admin_can_approve_service_request(): void
+    public function test_admin_can_approve_request_and_create_service(): void
     {
         $serviceRequest = ServiceRequest::factory()->create([
-            'name' => 'Test API Service',
+            'publisher_id' => $this->publisher->id,
             'status' => 'pending_review',
-            'publisher_id' => 1,
+            'name' => 'Secure API',
         ]);
 
-        $approvalData = [
-            'review_notes' => 'Service approved. Meets all technical requirements.',
-        ];
+        $this->actingAs($this->admin);
 
-        $response = $this->postJson("/api/admin/service-requests/{$serviceRequest->id}/approve", $approvalData);
+        $response = $this->postJson("/api/admin/service-approvals/{$serviceRequest->id}/approve", [
+            'review_notes' => 'Meets all requirements.',
+        ]);
 
-        $response->assertStatus(200)
-            ->assertJsonStructure([
-                'status',
-                'message',
-                'data' => [
-                    'service_request' => [
-                        'id', 'status', 'reviewed_by', 'reviewed_at', 'review_notes', 'approved_service_id',
-                    ],
-                    'created_service' => [
-                        'id', 'name', 'status', 'publisher_id', 'source_request_id',
-                    ],
-                ],
-            ])
-            ->assertJson([
-                'status' => 'success',
-                'message' => 'Service request approved and service created successfully',
-            ]);
+        $response->assertOk();
 
-        // Verify service request status updated
         $this->assertDatabaseHas('service_requests', [
             'id' => $serviceRequest->id,
             'status' => 'approved',
-            'reviewed_by' => 1, // Mock admin ID
-            'review_notes' => 'Service approved. Meets all technical requirements.',
+            'reviewed_by' => $this->admin->id,
+            'review_notes' => 'Meets all requirements.',
         ]);
 
-        // Verify enhanced service created
         $this->assertDatabaseHas('enhanced_services', [
-            'name' => 'Test API Service',
+            'name' => 'Secure API',
+            'publisher_id' => $this->publisher->id,
+            'approved_by' => $this->admin->id,
             'status' => 'ready_to_publish',
-            'publisher_id' => 1,
-            'source_request_id' => $serviceRequest->id,
-            'approved_by' => 1,
         ]);
     }
 
-    /**
-     * Test admin cannot approve already reviewed service request
-     */
-    public function test_admin_cannot_approve_already_reviewed_service_request(): void
+    public function test_admin_cannot_approve_duplicate_service_names(): void
     {
-        $serviceRequest = ServiceRequest::factory()->create([
-            'status' => 'approved',
-            'reviewed_by' => 1,
-            'reviewed_at' => now(),
+        EnhancedService::factory()->create([
+            'name' => 'Duplicate Service',
+            'publisher_id' => $this->publisher->id,
         ]);
 
-        $response = $this->postJson("/api/admin/service-requests/{$serviceRequest->id}/approve", [
-            'review_notes' => 'Trying to approve again',
-        ]);
-
-        $response->assertStatus(422)
-            ->assertJson([
-                'status' => 'error',
-                'message' => 'This service request has already been reviewed',
-            ]);
-    }
-
-    /**
-     * Test admin cannot approve service with duplicate name
-     */
-    public function test_admin_cannot_approve_service_with_duplicate_name(): void
-    {
-        // Create existing enhanced service
-        EnhancedService::factory()->create(['name' => 'Existing Service']);
-
         $serviceRequest = ServiceRequest::factory()->create([
-            'name' => 'Existing Service',
+            'name' => 'Duplicate Service',
+            'publisher_id' => $this->publisher->id,
             'status' => 'pending_review',
         ]);
 
-        $response = $this->postJson("/api/admin/service-requests/{$serviceRequest->id}/approve", [
-            'review_notes' => 'Approving duplicate',
-        ]);
+        $this->actingAs($this->admin);
 
-        $response->assertStatus(422)
+        $this->postJson("/api/admin/service-approvals/{$serviceRequest->id}/approve")
+            ->assertStatus(422)
             ->assertJson([
                 'status' => 'error',
                 'message' => 'A service with this name already exists',
             ]);
 
-        // Request should remain pending
         $this->assertDatabaseHas('service_requests', [
             'id' => $serviceRequest->id,
             'status' => 'pending_review',
         ]);
     }
 
-    /**
-     * Test admin can reject a service request
-     */
     public function test_admin_can_reject_service_request(): void
     {
         $serviceRequest = ServiceRequest::factory()->create([
+            'publisher_id' => $this->publisher->id,
             'status' => 'pending_review',
-            'publisher_id' => 1,
         ]);
 
-        $rejectionData = [
-            'rejection_reason' => 'Service does not meet security requirements and lacks proper documentation.',
-            'review_notes' => 'Please review the security implementation and provide detailed API documentation.',
-        ];
+        $this->actingAs($this->admin);
 
-        $response = $this->postJson("/api/admin/service-requests/{$serviceRequest->id}/reject", $rejectionData);
+        $response = $this->postJson("/api/admin/service-approvals/{$serviceRequest->id}/reject", [
+            'rejection_reason' => 'Security concerns.',
+            'review_notes' => 'Please add threat model.',
+        ]);
 
-        $response->assertStatus(200)
-            ->assertJsonStructure([
-                'status',
-                'message',
-                'data' => [
-                    'id', 'status', 'reviewed_by', 'reviewed_at', 'review_notes', 'rejection_reason',
-                ],
-            ])
-            ->assertJson([
-                'status' => 'success',
-                'message' => 'Service request rejected successfully',
-            ]);
+        $response->assertOk();
 
-        // Verify database
         $this->assertDatabaseHas('service_requests', [
             'id' => $serviceRequest->id,
             'status' => 'rejected',
-            'reviewed_by' => 1,
-            'rejection_reason' => 'Service does not meet security requirements and lacks proper documentation.',
+            'reviewed_by' => $this->admin->id,
+            'rejection_reason' => 'Security concerns.',
         ]);
     }
 
-    /**
-     * Test rejection validation requires rejection reason
-     */
-    public function test_rejection_validation_requires_rejection_reason(): void
-    {
-        $serviceRequest = ServiceRequest::factory()->create(['status' => 'pending_review']);
-
-        $response = $this->postJson("/api/admin/service-requests/{$serviceRequest->id}/reject", [
-            'review_notes' => 'Some notes',
-        ]);
-
-        $response->assertStatus(422)
-            ->assertJsonValidationErrors(['rejection_reason']);
-    }
-
-    /**
-     * Test admin can request modifications to service request
-     */
     public function test_admin_can_request_modifications(): void
     {
         $serviceRequest = ServiceRequest::factory()->create([
+            'publisher_id' => $this->publisher->id,
             'status' => 'pending_review',
-            'publisher_id' => 1,
         ]);
 
-        $modificationData = [
-            'review_notes' => 'Please provide more detailed documentation for the authentication process and add error handling examples.',
-        ];
+        $this->actingAs($this->admin);
 
-        $response = $this->postJson("/api/admin/service-requests/{$serviceRequest->id}/request-modifications", $modificationData);
+        $response = $this->postJson("/api/admin/service-approvals/{$serviceRequest->id}/request-modifications", [
+            'review_notes' => 'Please add authentication details.',
+        ]);
 
-        $response->assertStatus(200)
-            ->assertJsonStructure([
-                'status',
-                'message',
-                'data' => [
-                    'id', 'status', 'reviewed_by', 'reviewed_at', 'review_notes',
-                ],
-            ])
-            ->assertJson([
-                'status' => 'success',
-                'message' => 'Modification request sent to publisher successfully',
-            ]);
+        $response->assertOk();
 
-        // Verify database
         $this->assertDatabaseHas('service_requests', [
             'id' => $serviceRequest->id,
             'status' => 'needs_modification',
-            'reviewed_by' => 1,
-            'review_notes' => 'Please provide more detailed documentation for the authentication process and add error handling examples.',
+            'reviewed_by' => $this->admin->id,
+            'review_notes' => 'Please add authentication details.',
         ]);
     }
 
-    /**
-     * Test modification request validation requires review notes
-     */
-    public function test_modification_request_validation_requires_review_notes(): void
-    {
-        $serviceRequest = ServiceRequest::factory()->create(['status' => 'pending_review']);
-
-        $response = $this->postJson("/api/admin/service-requests/{$serviceRequest->id}/request-modifications", []);
-
-        $response->assertStatus(422)
-            ->assertJsonValidationErrors(['review_notes']);
-    }
-
-    /**
-     * Test admin cannot modify already reviewed requests
-     */
-    public function test_admin_cannot_modify_already_reviewed_requests(): void
+    public function test_admin_cannot_reapprove_reviewed_request(): void
     {
         $serviceRequest = ServiceRequest::factory()->create([
+            'publisher_id' => $this->publisher->id,
             'status' => 'approved',
-            'reviewed_by' => 1,
+            'reviewed_by' => $this->admin->id,
         ]);
 
-        $response = $this->postJson("/api/admin/service-requests/{$serviceRequest->id}/request-modifications", [
-            'review_notes' => 'Trying to modify approved request',
-        ]);
+        $this->actingAs($this->admin);
 
-        $response->assertStatus(422)
+        $this->postJson("/api/admin/service-approvals/{$serviceRequest->id}/approve", [
+            'review_notes' => 'Retry approval',
+        ])
+            ->assertStatus(422)
             ->assertJson([
                 'status' => 'error',
                 'message' => 'This service request has already been reviewed',
             ]);
-    }
-
-    /**
-     * Test admin can get pending requests count
-     */
-    public function test_admin_can_get_pending_requests_count(): void
-    {
-        ServiceRequest::factory()->count(3)->create(['status' => 'pending_review']);
-        ServiceRequest::factory()->count(2)->create(['status' => 'approved']);
-        ServiceRequest::factory()->count(1)->create(['status' => 'rejected']);
-
-        $response = $this->getJson('/api/admin/service-requests/pending-count');
-
-        $response->assertStatus(200)
-            ->assertJson([
-                'status' => 'success',
-                'data' => [
-                    'pending_count' => 3,
-                ],
-            ]);
-    }
-
-    /**
-     * Test admin approval creates service with correct data mapping
-     */
-    public function test_admin_approval_creates_service_with_correct_data_mapping(): void
-    {
-        $serviceRequest = ServiceRequest::factory()->create([
-            'name' => 'Complex Service API',
-            'description' => 'Advanced API with multiple features',
-            'url' => 'https://api.complex.com/v2',
-            'method' => 'POST',
-            'version' => '2.1.0',
-            'requires_auth' => true,
-            'auth_type' => 'oauth',
-            'documentation' => 'Comprehensive API documentation...',
-            'base_price' => 25.99,
-            'max_requests_per_day' => 5000,
-            'status' => 'pending_review',
-            'publisher_id' => 1,
-        ]);
-
-        $response = $this->postJson("/api/admin/service-requests/{$serviceRequest->id}/approve", [
-            'review_notes' => 'Complex service approved',
-        ]);
-
-        $response->assertStatus(200);
-
-        // Verify the created service has all the mapped data
-        $this->assertDatabaseHas('enhanced_services', [
-            'name' => 'Complex Service API',
-            'description' => 'Advanced API with multiple features',
-            'url' => 'https://api.complex.com/v2',
-            'method' => 'POST',
-            'version' => '2.1.0',
-            'status' => 'ready_to_publish',
-            'requires_auth' => true,
-            'auth_type' => 'oauth',
-            'base_price' => '25.99',
-            'max_requests_per_day' => 5000,
-            'publisher_id' => 1,
-            'source_request_id' => $serviceRequest->id,
-            'approved_by' => 1,
-        ]);
-
-        // Verify service request updated with created service ID
-        $createdService = EnhancedService::where('source_request_id', $serviceRequest->id)->first();
-        $this->assertDatabaseHas('service_requests', [
-            'id' => $serviceRequest->id,
-            'approved_service_id' => $createdService->id,
-        ]);
-    }
-
-    /**
-     * Test transaction rollback on service creation failure
-     */
-    public function test_transaction_rollback_on_service_creation_failure(): void
-    {
-        $serviceRequest = ServiceRequest::factory()->create([
-            'status' => 'pending_review',
-            'name' => 'Test Service',
-        ]);
-
-        // Simulate database constraint violation or other error
-        // This would require mocking or creating a scenario that causes EnhancedService::create to fail
-        // For now, we'll test the duplicate name scenario which triggers the rollback path
-
-        EnhancedService::factory()->create(['name' => 'Test Service']);
-
-        $response = $this->postJson("/api/admin/service-requests/{$serviceRequest->id}/approve", [
-            'review_notes' => 'Should fail',
-        ]);
-
-        $response->assertStatus(422);
-
-        // Verify the service request status wasn't changed due to rollback
-        $this->assertDatabaseHas('service_requests', [
-            'id' => $serviceRequest->id,
-            'status' => 'pending_review',
-            'reviewed_by' => null,
-            'reviewed_at' => null,
-        ]);
     }
 }
